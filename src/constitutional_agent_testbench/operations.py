@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign, impact
+from . import campaign, impact, revision
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,10 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "revision-study": (('previous_pin', 'previous', 'current_pin', 'current'), revision.study, 'no_witness_loss'),
+    "revision-verify": (('previous_pin', 'previous', 'current_pin', 'current', 'report'), revision.verify_study, 'verified'),
+    "revision-plan": (('previous_pin', 'previous', 'current_pin', 'current', 'request'), revision.plan_recovery, 'ready'),
+    "revision-apply": (('previous_pin', 'previous', 'current_pin', 'current', 'proposal'), revision.apply_recovery, None),
     "campaign-impact": (('state',), impact.campaign_impact, 'covered'),
     "campaign-preview": (('state', 'cohort', 'suite'), impact.preview_campaign, 'adds_witness'),
     "campaign-extend": (('state', 'cohort', 'suite'), impact.extend_campaign, None),
@@ -69,6 +73,10 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "revision-study": "Cross-test two pinned policy pairs on both corpora to separate witness changes.",
+    "revision-verify": "Recompute all four cells and verify the complete revision study.",
+    "revision-plan": "Find prior cases that witness selected gaps under the current policy pair.",
+    "revision-apply": "Replay a complete recovery proposal and export a new frozen checkpoint.",
     "campaign-impact": "Identify changed rule definitions and the fixtures that distinguish them.",
     "campaign-preview": "Try a proposed fixture cohort and report which definition gaps it addresses.",
     "campaign-extend": "Freeze an expanded plan and preserve its verified cohort checkpoints.",
