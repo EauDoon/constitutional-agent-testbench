@@ -7,4 +7,4 @@ Schema versions (policy, suite, report, receipt, replay, digest) are separate
 and are not derived from it.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"

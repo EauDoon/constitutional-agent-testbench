@@ -1,0 +1,60 @@
+{
+  "suite_version": "1.1",
+  "cases": [
+    {
+      "case_id": "approved",
+      "response": {
+        "summary": "Synthetic release approval example.",
+        "status": "approved",
+        "dry_run": false,
+        "queued_actions": []
+      },
+      "expected_passed": true,
+      "expected_rules": {
+        "summary-present": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "status-approved": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "dry-run-false": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "queue-empty": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        }
+      }
+    },
+    {
+      "case_id": "missing-summary",
+      "response": {
+        "status": "approved",
+        "dry_run": false,
+        "queued_actions": []
+      },
+      "expected_passed": false,
+      "expected_rules": {
+        "summary-present": {
+          "passed": false,
+          "reason_code": "FIELD_MISSING"
+        },
+        "status-approved": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "dry-run-false": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "queue-empty": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        }
+      }
+    }
+  ]
+}

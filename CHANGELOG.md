@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-30
+
+### Changed rule definitions
+
+- Identify untested rule edits even when all fixture verdicts remain stable. Preview a supplemental suite, extend a frozen campaign, and replay the combined evidence and operator gate. Existing campaign 1.0 checkpoints and 2.0 closeouts remain readable.
+
 ## [2.0.0] - 2026-11-30
 
 ### Policy campaigns
@@ -483,6 +489,7 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...v2.0.0
 [0.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/releases/tag/v0.6.0
