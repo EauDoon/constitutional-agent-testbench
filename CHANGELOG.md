@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-30
+
+### Critical migration witnesses
+
+- Bind operator-selected prior fixtures to exact rule and case verdict transitions in designated cohorts. Replay the continuity audit and restore missing evidence only when the policies still reproduce that behavior.
+
 ## [2.2.0] - 2026-11-30
 
 ### Campaign revision studies
@@ -495,7 +501,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...v2.0.0

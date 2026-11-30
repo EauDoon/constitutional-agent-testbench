@@ -42,6 +42,12 @@ def _definitions(plan: dict) -> tuple[dict, list[str], bool]:
     return changes, representation, reordered
 
 
+def _distinguishes(left: dict | None, right: dict | None) -> bool:
+    if left is None or right is None:
+        return any(item is not None and not item["passed"] for item in (left, right))
+    return left["reason_code"] != right["reason_code"]
+
+
 def _observe(row: dict, left: dict | None, right: dict | None, cohort: str, case: str,
              verdict_changed: bool) -> bool:
     # For added and removed rules a missing rule cannot reject a case. A passing
@@ -49,12 +55,7 @@ def _observe(row: dict, left: dict | None, right: dict | None, cohort: str, case
     reasons = [item["reason_code"] if item is not None else None for item in (left, right)]
     if any(reason is not None and reason != REASON_NOT_APPLICABLE for reason in reasons):
         row["applicable_case_count"] += 1
-    if left is None or right is None:
-        present = right if left is None else left
-        assert present is not None
-        witnessed = not present["passed"]
-    else:
-        witnessed = reasons[0] != reasons[1]
+    witnessed = _distinguishes(left, right)
     if witnessed:
         row["witness_count"] += 1
         if len(row["witnesses"]) < 8:
