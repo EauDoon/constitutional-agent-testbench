@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-11-30
+
+### Reviewed contract succession
+
+- Declare intentional changes to critical release behavior, recompute each predecessor obligation against the current corpus, and issue a native successor with a replayable lineage report. Unamended obligations must be retained.
+
 ## [2.3.0] - 2026-11-30
 
 ### Critical migration witnesses
@@ -501,7 +507,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...v2.1.0
