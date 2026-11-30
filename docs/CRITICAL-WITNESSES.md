@@ -103,3 +103,9 @@ reasons and verdicts. An operator may select up to 32 anchors. Replay in each
 policy scope must fit 8192 combined rule-case evaluations. These checks
 establish continuity for selected fixtures and designated cohorts. They
 do not measure all possible policy behavior or authenticate reviewer identity.
+
+## Intentionally change a selected behavior
+
+When an owner intends a new rule or whole-case transition on the same critical
+fixture, retain the original contract and review explicit amendments before
+issuing its successor. [Contract succession](CONTRACT-SUCCESSION.md)
