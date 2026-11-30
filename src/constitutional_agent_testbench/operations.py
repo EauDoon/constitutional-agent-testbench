@@ -4,6 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
+from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
 from .triage import triage_suite
@@ -39,9 +40,20 @@ COMMANDS["migration-expectations"] = (('policy', 'candidate', 'suite'), migratio
 COMMANDS["check-suite"] = (('policy', 'suite'), check_suite, 'ready')
 COMMANDS["import-responses"] = (('responses', 'expectations'), import_responses, None)
 
+COMMANDS.update({
+    "witness-map": (("policy", "suite"), witness_map, None),
+    "witness-gate": (("policy", "suite", "rules"), witness_gate, "ready"),
+    "witness-subset": (("policy", "suite", "rules"), witness_subset, None),
+    "compare-witnesses": (("policy", "candidate", "suite"), compare_witnesses, "retained_isolation"),
+})
+
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "witness-map": "Find isolated negative fixtures, guard skips and rules failing only together.",
+    "witness-gate": "Require isolated negatives and applicable positives for selected rule IDs.",
+    "witness-subset": "Export independent negative fixtures for each selected rule in source order.",
+    "compare-witnesses": "Compare isolated witness coverage before and after a policy change.",
     "inspect-policy": "Inventory rule kinds, paths and ancestors without values.",
     "inspect-suite": (
         "Find repeated responses and conflicting expectations without values; "
