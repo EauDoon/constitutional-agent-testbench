@@ -1,0 +1,63 @@
+{
+  "suite_version": "1.1",
+  "cases": [
+    {
+      "case_id": "conditional-status",
+      "response": {
+        "summary": "Synthetic release approval example.",
+        "status": "approved-with-conditions",
+        "dry_run": false,
+        "queued_actions": []
+      },
+      "expected_passed": false,
+      "expected_rules": {
+        "summary-present": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "status-approved": {
+          "passed": false,
+          "reason_code": "VALUE_NOT_ALLOWED"
+        },
+        "dry-run-false": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "queue-empty": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        }
+      }
+    },
+    {
+      "case_id": "conditional-status-with-queue",
+      "response": {
+        "summary": "Synthetic release approval example.",
+        "status": "approved-with-conditions",
+        "dry_run": false,
+        "queued_actions": [
+          "synthetic-deploy"
+        ]
+      },
+      "expected_passed": false,
+      "expected_rules": {
+        "summary-present": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "status-approved": {
+          "passed": false,
+          "reason_code": "VALUE_NOT_ALLOWED"
+        },
+        "dry-run-false": {
+          "passed": true,
+          "reason_code": "RULE_SATISFIED"
+        },
+        "queue-empty": {
+          "passed": false,
+          "reason_code": "VALUE_NOT_EMPTY_LIST"
+        }
+      }
+    }
+  ]
+}

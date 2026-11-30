@@ -57,7 +57,7 @@ are included. These are observations about this suite, not proofs of equivalence
 
 ## Local migration campaigns
 
-Use a campaign to freeze baseline and candidate policies with named fixture cohorts, save checkpoints, join parallel runs and record case-level review decisions. Operators can replay the closeout against the original frozen plan. Campaign state includes source fixtures. The migration guide walks through the full CLI workflow. [Policy campaigns](docs/CAMPAIGNS.md)
+Use a campaign to freeze baseline and candidate policies with named fixture cohorts, save checkpoints, join parallel runs and record case-level review decisions. Operators can inspect rule definitions whose changes no fixture distinguishes, preview a targeted cohort, and independently replay the resulting evidence and decisions. Campaign state includes source fixtures. The migration guide walks through the full CLI workflow. [Policy campaigns](docs/CAMPAIGNS.md)
 
 ## Quick start
 
@@ -76,7 +76,7 @@ reports `"passed": false` and exits `1`. Invalid commands or inputs exit `2` wit
 a JSON error on standard error. Keep `--strict-exit` when using evaluation as an
 automation gate; without it, a completed failing evaluation exits `0`.
 
-Current package version: **2.0.0**. See [the version source](src/constitutional_agent_testbench/_version.py) and
+Current package version: **2.1.0**. See [the version source](src/constitutional_agent_testbench/_version.py) and
 [the changelog](CHANGELOG.md) for the version and changes. Policy schemas `1.0`,
 `1.1` and `1.2` and optional suite schema `1.1` are separate from the package version.
 
