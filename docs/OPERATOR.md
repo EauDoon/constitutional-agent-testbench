@@ -242,6 +242,10 @@ With `--strict-exit`, exit 1 means:
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
 | `suite-coverage` | At least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
+| `campaign-impact` | A cohort is pending or a definition change lacks a distinguishing fixture. |
+| `campaign-preview` | The proposal adds no witness for an open definition gap. |
+| `campaign-impact-close` | Definition evidence is incomplete or the fixture closeout has blockers. |
+| `campaign-impact-verify` | A replayed definition closeout differs or its independent frozen plan differs. |
 | `campaign-close` | A cohort is pending or a finding is open or blocked. |
 | `campaign-verify` | Replay disagrees with the supplied closeout or the separately retained plan. |
 | `verify-receipt` | At least one digest or evaluation binding did not match. |

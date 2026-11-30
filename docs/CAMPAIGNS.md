@@ -107,3 +107,62 @@ operation. Every command accepts a single stdin input and can write atomically
 with `--output`. The destination must differ from every input. Exit code 2
 means the operation failed validation. The evaluator treats fixture strings,
 including command-like text, as ordinary data.
+
+## Find definition changes that existing fixtures miss
+
+Package 2.1 reads existing campaign 1.0 checkpoints. Use the definition
+evidence gate when the review needs a distinguishing fixture for each changed
+rule. The original fixture closeout and its verifier retain their 2.0 contract.
+
+For a runnable example, create a campaign from the two release-approval
+policies as above. Enroll `examples/definition-review/initial-suite.json`
+as the original cohort, freeze, and run it. The resulting `review/ran.json`
+passes the original closeout. Both initial responses yield the same rule
+results under both policies. The candidate also allows a conditional status
+that neither response uses.
+
+```sh
+constitutional-agent-testbench campaign-impact review/ran.json --strict-exit
+printf '%s\n' '"challenge"' > review/challenge.json
+suite=examples/definition-review/challenge-suite.json
+constitutional-agent-testbench campaign-preview review/ran.json review/challenge.json "$suite" --strict-exit
+constitutional-agent-testbench campaign-extend review/ran.json review/challenge.json "$suite" --output review/expanded-frozen.json
+constitutional-agent-testbench campaign-run review/expanded-frozen.json review/challenge.json --output review/expanded-run.json
+constitutional-agent-testbench campaign-impact review/expanded-run.json --strict-exit
+constitutional-agent-testbench campaign-impact-close review/expanded-run.json --strict-exit
+```
+
+The first impact gate exits 1 and identifies `status-approved`. The preview
+shows two distinguishing fixtures. One still fails overall because of a
+second rule. Extension preserves completed cohort digests after recomputation
+and creates a new plan digest. Earlier dispositions refer to the previous
+plan. Re-review findings against the expanded scope, retaining old checkpoints
+for audit. The last command above exits 1 until the operator reviews the new
+findings, even though definition coverage passes.
+
+Use `campaign-findings` and `campaign-review` as above, then produce the
+strong closeout and replay it against the expanded frozen plan:
+
+```sh
+constitutional-agent-testbench campaign-impact-close review/final-expanded-state.json --strict-exit --output review/impact-closeout.json
+constitutional-agent-testbench campaign-impact-verify review/expanded-frozen.json review/final-expanded-state.json review/impact-closeout.json --strict-exit
+```
+
+Rule IDs connect baseline and candidate definitions. Modified rules require
+a changed rule reason on a fixture. Added or removed rules require a failing
+case on the side where they exist. A skipped guard and an applicable passing
+rule have different reasons. The report records total witnesses and the first
+eight case references per rule, and counts cases on which either side applied.
+Per-case verdict changes can involve several rules. Definition values and
+fixture responses stay in the source checkpoint.
+
+Simple ordering changes to a `one_of` value set or `type` list are recorded
+as representation changes. Relative reordering of shared rules is reported
+separately; use `check-order` to investigate ordering. Policy metadata is
+bound by the plan digest. Other equivalent rewrites can produce definition
+gaps that no input can close, such as reordered guard conditions. The strong
+gate remains open in that case. A green gate demonstrates at least one
+distinguishing observation per changed rule across the complete campaign;
+it gives no exhaustive behavior or branch-coverage guarantee. Verification
+can succeed on an accurate blocked report. Inspect `recomputed_ready` to
+see the adoption result.

@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign
+from . import campaign, impact
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,11 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "campaign-impact": (('state',), impact.campaign_impact, 'covered'),
+    "campaign-preview": (('state', 'cohort', 'suite'), impact.preview_campaign, 'adds_witness'),
+    "campaign-extend": (('state', 'cohort', 'suite'), impact.extend_campaign, None),
+    "campaign-impact-close": (('state',), impact.close_impact, 'ready'),
+    "campaign-impact-verify": (('frozen', 'state', 'closeout'), impact.verify_impact, 'verified'),
     "campaign-create": (('policy', 'candidate', 'config'), campaign.create_campaign, None),
     "campaign-enroll": (('state', 'cohort', 'suite'), campaign.enroll_campaign, None),
     "campaign-freeze": (('state',), campaign.freeze_campaign, None),
@@ -64,6 +69,11 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "campaign-impact": "Identify changed rule definitions and the fixtures that distinguish them.",
+    "campaign-preview": "Try a proposed fixture cohort and report which definition gaps it addresses.",
+    "campaign-extend": "Freeze an expanded plan and preserve its verified cohort checkpoints.",
+    "campaign-impact-close": "Gate operator closeout on witnessed definition changes and complete review.",
+    "campaign-impact-verify": "Independently replay the stronger definition-evidence closeout.",
     "campaign-create": "Create a local campaign for a baseline and candidate policy.",
     "campaign-enroll": "Enroll a named fixture suite in a draft campaign.",
     "campaign-freeze": "Freeze the policy pair and enrolled cohorts for independent runs.",
