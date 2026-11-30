@@ -57,7 +57,7 @@ are included. These are observations about this suite, not proofs of equivalence
 
 ## Local migration campaigns
 
-Use a campaign to freeze baseline and candidate policies with named fixture cohorts, save checkpoints, join parallel runs and record case-level review decisions. Operators can inspect rule definitions whose changes no fixture distinguishes, preview a targeted cohort, and independently replay the resulting evidence and decisions. Campaign state includes source fixtures. Across revisions, operators can cross-test both policy pairs on both corpora, replay the comparison, and recover useful fixtures from a prior campaign. For a release-critical exception, pin its exact response, declared expectations, rule reasons and whole-case verdicts to a target cohort. [Critical witness walkthrough](docs/CRITICAL-WITNESSES.md) [Policy campaigns](docs/CAMPAIGNS.md) · [Revision studies](docs/REVISION-STUDIES.md)
+Use a campaign to freeze baseline and candidate policies with named fixture cohorts, save checkpoints, join parallel runs and record case-level review decisions. Operators can inspect rule definitions whose changes no fixture distinguishes, preview a targeted cohort, and independently replay the resulting evidence and decisions. Campaign state includes source fixtures. Across revisions, operators can cross-test both policy pairs on both corpora, replay the comparison, and recover useful fixtures from a prior campaign. For a release-critical exception, pin its exact response, declared expectations, rule reasons and whole-case verdicts to a target cohort. An intentional transition can be reviewed against a pinned operator declaration and carried into a successor contract. [Critical witness walkthrough](docs/CRITICAL-WITNESSES.md) · [Contract succession](docs/CONTRACT-SUCCESSION.md) [Policy campaigns](docs/CAMPAIGNS.md) · [Revision studies](docs/REVISION-STUDIES.md)
 
 ## Quick start
 
@@ -76,7 +76,7 @@ reports `"passed": false` and exits `1`. Invalid commands or inputs exit `2` wit
 a JSON error on standard error. Keep `--strict-exit` when using evaluation as an
 automation gate; without it, a completed failing evaluation exits `0`.
 
-Current package version: **2.3.0**. See [the version source](src/constitutional_agent_testbench/_version.py) and
+Current package version: **2.4.0**. See [the version source](src/constitutional_agent_testbench/_version.py) and
 [the changelog](CHANGELOG.md) for the version and changes. Policy schemas `1.0`,
 `1.1` and `1.2` and optional suite schema `1.1` are separate from the package version.
 
