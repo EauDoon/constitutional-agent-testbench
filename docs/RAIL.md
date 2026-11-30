@@ -40,6 +40,11 @@ that engine's decision log through this policy with `compare-decision-log`
 
 ## 2. Sign a decision
 
+The checked-in proposals have fixed historical timestamps for reproducible offline checks.
+For a live demo, use the runner in section 4, or create a temporary copy with a fresh
+two-minute proposal window **before** signing. Use that same copy for signing, verification
+and registration. Changing dates after signing changes the action digest.
+
 ```bash
 pip install "constitutional-agent-testbench[signing]"
 constitutional-agent-testbench authorize examples/rail/refund-policy.json \
@@ -106,7 +111,7 @@ python scripts/rail_interop.py consequence-rail
 ```
 
 The script needs Node.js 20 or later. It starts the sidecar on a loopback
-port, registers both example proposals, signs decisions with the installed
+port, refreshes only the timestamps in temporary copies of the two public example proposals, registers those copies, signs decisions with the installed
 `authorize` command, verifies them with `verify-authorization`, submits all
 five cases above and exits 1 if any rail result differs. The
 `Rail interop` workflow runs it on pushes to `main`, on pull requests that
