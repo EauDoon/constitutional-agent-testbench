@@ -4,6 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
+from . import campaign
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -47,9 +48,32 @@ COMMANDS.update({
     "compare-witnesses": (("policy", "candidate", "suite"), compare_witnesses, "retained_isolation"),
 })
 
+COMMANDS.update({
+    "campaign-create": (('policy', 'candidate', 'config'), campaign.create_campaign, None),
+    "campaign-enroll": (('state', 'cohort', 'suite'), campaign.enroll_campaign, None),
+    "campaign-freeze": (('state',), campaign.freeze_campaign, None),
+    "campaign-run": (('state', 'cohort'), campaign.run_campaign, None),
+    "campaign-join": (('state', 'incoming'), campaign.join_campaign, None),
+    "campaign-findings": (('state',), campaign.campaign_findings, None),
+    "campaign-review": (('state', 'decision'), campaign.review_campaign, None),
+    "campaign-close": (('state',), campaign.close_campaign, 'ready'),
+    "campaign-verify": (('frozen', 'state', 'closeout'), campaign.verify_campaign, 'verified'),
+    "campaign-compare": (('state', 'incoming'), campaign.compare_campaigns, None),
+})
+
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "campaign-create": "Create a local campaign for a baseline and candidate policy.",
+    "campaign-enroll": "Enroll a named fixture suite in a draft campaign.",
+    "campaign-freeze": "Freeze the policy pair and enrolled cohorts for independent runs.",
+    "campaign-run": "Evaluate one enrolled cohort and save a replayable checkpoint.",
+    "campaign-join": "Combine compatible parallel checkpoints and review histories.",
+    "campaign-findings": "Inspect migration drift and expectation failures by cohort and case.",
+    "campaign-review": "Record or revise an operator disposition against one exact finding.",
+    "campaign-close": "Recompute evidence and gate closeout on coverage and operator review.",
+    "campaign-verify": "Replay a closeout against a separately retained frozen campaign.",
+    "campaign-compare": "Compare two fully run campaigns and distinguish corpus churn from finding changes.",
     "witness-map": "Find isolated negative fixtures, guard skips and rules failing only together.",
     "witness-gate": "Require isolated negatives and applicable positives for selected rule IDs.",
     "witness-subset": "Export independent negative fixtures for each selected rule in source order.",
