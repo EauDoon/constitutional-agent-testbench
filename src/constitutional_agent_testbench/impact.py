@@ -43,7 +43,7 @@ def _definitions(plan: dict) -> tuple[dict, list[str], bool]:
 
 
 def _observe(row: dict, left: dict | None, right: dict | None, cohort: str, case: str,
-             verdict_changed: bool) -> None:
+             verdict_changed: bool) -> bool:
     # For added and removed rules a missing rule cannot reject a case. A passing
     # newly added rule alone is not a witness that its new constraint can bite.
     reasons = [item["reason_code"] if item is not None else None for item in (left, right)]
@@ -60,18 +60,27 @@ def _observe(row: dict, left: dict | None, right: dict | None, cohort: str, case
         if len(row["witnesses"]) < 8:
             row["witnesses"].append({"cohort": cohort, "case_id": case, "before_reason": reasons[0],
                                      "after_reason": reasons[1], "case_verdict_changed": verdict_changed})
+    return witnessed
 
 
-def _impact(state: dict) -> dict:
-    plan = state["plan"]
+def _measure(plan: dict, cohorts: dict, names, witness_index: dict | None = None) -> tuple[dict, list[str], bool]:
     changes, representation, reordered = _definitions(plan)
-    for name in sorted(state["runs"]):
-        old, new = (evaluate_suite(plan[key], plan["cohorts"][name])["cases"] for key in ("baseline", "candidate"))
+    for name in sorted(names):
+        old, new = (evaluate_suite(plan[key], cohorts[name])["cases"] for key in ("baseline", "candidate"))
         for old_case, new_case in zip(old, new, strict=True):
             left, right = old_case["evaluation"], new_case["evaluation"]
             former, latter = ({r["rule_id"]: r for r in result["rule_results"]} for result in (left, right))
             for key, row in changes.items():
-                _observe(row, former.get(key), latter.get(key), name, old_case["case_id"], left["passed"] != right["passed"])
+                case = old_case["case_id"]
+                witnessed = _observe(row, former.get(key), latter.get(key), name, case, left["passed"] != right["passed"])
+                if witnessed and witness_index is not None:
+                    witness_index.setdefault((name, case), set()).add(key)
+    return changes, representation, reordered
+
+
+def _impact(state: dict) -> dict:
+    plan = state["plan"]
+    changes, representation, reordered = _measure(plan, plan["cohorts"], state["runs"])
     gaps = [key for key, row in changes.items() if row["witness_count"] == 0]
     pending = sorted(plan["cohorts"].keys() - state["runs"].keys())
     return bounded_artifact({"impact_version": "1.0", "campaign_digest": state["plan_digest"],

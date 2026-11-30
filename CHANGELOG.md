@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-30
+
+### Campaign revision studies
+
+- Cross-test two independently pinned campaigns, replay their four policy/corpus combinations and locate prior fixtures that restore rule witnesses. Recovery proposals preserve source expectations, clear stale target reviews and create a separate frozen checkpoint.
+
 ## [2.1.0] - 2026-11-30
 
 ### Changed rule definitions
@@ -489,7 +495,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...v2.0.0
 [0.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/releases/tag/v0.6.0
