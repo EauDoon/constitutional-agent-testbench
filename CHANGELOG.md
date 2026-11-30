@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-30
+
+### Policy campaigns
+
+- Freeze test plans, resume named cohorts, join independent work and review migration findings with versioned dispositions. Compare campaign histories and independently replay a closeout. See [the migration guide](docs/CAMPAIGNS.md).
+
 ### Added
 
 - End-to-end check against a live Consequence Rail. `scripts/rail_interop.py`
@@ -477,5 +483,6 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...v2.0.0
 [0.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/releases/tag/v0.6.0

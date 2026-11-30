@@ -24,6 +24,7 @@ Use the installed `constitutional-agent-testbench` command after
 | `suite-coverage` | Count observed pass/fail outcomes and reason codes for each rule, and list reachable reason codes no case produced. |
 | `compare-policies` | Show definition changes and fixture impact between two independently evaluated policies. |
 | `create-receipt` | Bind policy and response digests to their deterministic evaluation. |
+| `campaign-create` through `campaign-compare` | Freeze a migration campaign, join cohort checkpoints, review changes and replay a closeout. [Campaign guide](CAMPAIGNS.md) |
 | `verify-receipt` | Recompute and compare the complete receipt against supplied inputs. |
 | `inspect-policy` / `inspect-suite` | Inventory paths or detect duplicate inputs and conflicting assertions without values. |
 | `merge-suites` / `select-suite` | Combine corpora safely or select exact case IDs. |
@@ -241,6 +242,8 @@ With `--strict-exit`, exit 1 means:
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
 | `suite-coverage` | At least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
+| `campaign-close` | A cohort is pending or a finding is open or blocked. |
+| `campaign-verify` | Replay disagrees with the supplied closeout or the separately retained plan. |
 | `verify-receipt` | At least one digest or evaluation binding did not match. |
 | `inspect-suite` | A case expects both an overall pass and a failed rule, or duplicate responses carry conflicting expectations. |
 | `triage-suite` | At least one explicit expectation or rule assertion did not match. |
