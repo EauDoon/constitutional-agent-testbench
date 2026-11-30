@@ -12,7 +12,7 @@ Its PrecedenceTrace mode also checks whether permuting declared peer rules
 changes semantic results, reason evidence, or rule participation for one fixed
 response.
 
-The package is deliberately narrow. It does not call models, use a network, execute candidate content, take external actions, or persist inputs. Runtime code uses only the Python standard library; only the optional signing step uses `cryptography`. The result is a local evaluation layer that is easy to inspect, reproduce, and place beside a larger AI system.
+The package is deliberately narrow. It does not call models, use a network, execute candidate content, take external actions, or persist inputs automatically. Runtime code uses only the Python standard library; only the optional signing step uses `cryptography`. The result is a local evaluation layer that is easy to inspect, reproduce, and place beside a larger AI system.
 
 ![Workflow showing policy and JSON validation, rule evaluation, an optional peer-rule order check, and stable reporting.](https://raw.githubusercontent.com/EauDoon/constitutional-agent-testbench/main/.github/assets/project-overview.svg)
 
@@ -55,6 +55,10 @@ are included. These are observations about this suite, not proofs of equivalence
 - `witness-subset POLICY SUITE RULES` exports the original independent negatives, with their responses and expected assertions, only if all selected rules are covered. Treat this export as source data.
 - `compare-witnesses OLD NEW SUITE --strict-exit` reports lost and gained case IDs and fails if a rule was removed or a shared rule lost its last independent witness. It does not replace full migration tests.
 
+## Local migration campaigns
+
+Use a campaign to freeze baseline and candidate policies with named fixture cohorts, save checkpoints, join parallel runs and record case-level review decisions. Operators can replay the closeout against the original frozen plan. Campaign state includes source fixtures. The migration guide walks through the full CLI workflow. [Policy campaigns](docs/CAMPAIGNS.md)
+
 ## Quick start
 
 Use Python 3.11 or newer. From a source checkout or unpacked source distribution,
@@ -72,7 +76,7 @@ reports `"passed": false` and exits `1`. Invalid commands or inputs exit `2` wit
 a JSON error on standard error. Keep `--strict-exit` when using evaluation as an
 automation gate; without it, a completed failing evaluation exits `0`.
 
-Current package version: **0.6.0**. See [the version source](src/constitutional_agent_testbench/_version.py) and
+Current package version: **2.0.0**. See [the version source](src/constitutional_agent_testbench/_version.py) and
 [the changelog](CHANGELOG.md) for the version and changes. Policy schemas `1.0`,
 `1.1` and `1.2` and optional suite schema `1.1` are separate from the package version.
 
