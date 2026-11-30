@@ -40,7 +40,10 @@ from .inspection import diff_suites, audit_assertions
 from .compare import migration_expectations
 from .triage import check_suite
 
+from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
+
 __all__ = [
+    "compare_witnesses", "witness_gate", "witness_map", "witness_subset",
     "DecisionLogInputError",
     "compare_decision_log",
     "import_decision_log",

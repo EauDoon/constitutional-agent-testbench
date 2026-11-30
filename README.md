@@ -42,6 +42,19 @@ This is useful for development checks, regression suites, demonstrations, and pr
 | PrecedenceTrace | Exhaustively permutes two to seven peer rules and emits bounded order-drift evidence plus a reproducible swap-path witness. |
 | Local operation | Makes no network or model calls and writes a file only when `--output` or the playground export action is explicitly supplied; `--output` creates missing parent directories. |
 
+## Are the rules tested independently?
+
+Run `constitutional-agent-testbench witness-map examples/policy.json examples/regression-suite.json`.
+A case in which three checks fail tests the **combined** verdict; it does not show
+that any one check alone can reject a response. The map separates independent
+failures, co-failures, identical failure signatures, always-skipped rules,
+untested negative paths, and applicable positive results. No response values
+are included. These are observations about this suite, not proofs of equivalence.
+
+- `witness-gate POLICY SUITE RULES --strict-exit` requires an independent negative and an applicable positive for each ID in a JSON array.
+- `witness-subset POLICY SUITE RULES` exports the original independent negatives, with their responses and expected assertions, only if all selected rules are covered. Treat this export as source data.
+- `compare-witnesses OLD NEW SUITE --strict-exit` reports lost and gained case IDs and fails if a rule was removed or a shared rule lost its last independent witness. It does not replace full migration tests.
+
 ## Quick start
 
 Use Python 3.11 or newer. From a source checkout or unpacked source distribution,
