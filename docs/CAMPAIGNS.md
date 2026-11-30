@@ -166,3 +166,7 @@ distinguishing observation per changed rule across the complete campaign;
 it gives no exhaustive behavior or branch-coverage guarantee. Verification
 can succeed on an accurate blocked report. Inspect `recomputed_ready` to
 see the adoption result.
+
+## Compare campaign revisions
+
+Use a revision study when both the policy pair and the fixture population have changed. The guide walks through independently pinning both campaigns, replaying the comparison and carrying selected evidence forward. [Revision studies](REVISION-STUDIES.md)
