@@ -29,6 +29,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,6 +84,17 @@ class Rail:
             self.process.kill()
 
 
+def fresh_demo_proposal(template: Path, destination: Path, now: datetime) -> Path:
+    """Date a private copy of a synthetic fixture before computing any digest or signature."""
+    proposal = json.loads(template.read_text(encoding="utf-8"))
+    lifetime = datetime.fromisoformat(proposal["expires_at"]) - datetime.fromisoformat(proposal["requested_at"])
+    require(timedelta(0) < lifetime <= timedelta(minutes=5), "a short synthetic proposal window")
+    for key, instant in (("requested_at", now), ("expires_at", now + lifetime)):
+        proposal[key] = instant.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    destination.write_text(json.dumps(proposal), encoding="utf-8")
+    return destination
+
+
 def authorize(policy: Path, action: Path, key: Path, key_id: str, output: Path) -> dict:
     subprocess.run(
         [sys.executable, "-m", "constitutional_agent_testbench", "authorize", str(policy),
@@ -106,8 +118,6 @@ def main(argv: list[str]) -> int:
         return 2
     checkout = Path(argv[0]).resolve()
     policy = RAIL_EXAMPLES / "refund-policy.json"
-    allowed = RAIL_EXAMPLES / "refund-proposal.json"
-    over_limit = RAIL_EXAMPLES / "refund-proposal-over-limit.json"
     trusted = json.loads((RAIL_EXAMPLES / "trusted-keys.json").read_text(encoding="utf-8"))
     key_id = trusted["authorizer"][0]["key_id"]
     results = {}
@@ -115,6 +125,9 @@ def main(argv: list[str]) -> int:
     try:
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
+            now = datetime.now(timezone.utc)
+            allowed = fresh_demo_proposal(RAIL_EXAMPLES / "refund-proposal.json", work / "proposal.json", now)
+            over_limit = fresh_demo_proposal(RAIL_EXAMPLES / "refund-proposal-over-limit.json", work / "over-limit.json", now)
             key = work / "demo-authorizer.pem"
             key.write_bytes(demo_authorizer_pem())
 
