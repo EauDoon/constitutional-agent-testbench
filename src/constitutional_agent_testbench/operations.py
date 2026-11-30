@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign, impact, revision
+from . import campaign, continuity, impact, revision
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,10 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "continuity-contract": (('previous_pin', 'previous', 'request'), continuity.contract, None),
+    "continuity-audit": (('previous_pin', 'previous', 'current_pin', 'current', 'contract'), continuity.audit, 'retained'),
+    "continuity-verify": (('previous_pin', 'previous', 'current_pin', 'current', 'contract', 'report'), continuity.verify, 'verified'),
+    "continuity-restore": (('previous_pin', 'previous', 'current_pin', 'current', 'contract', 'report'), continuity.restore, None),
     "revision-study": (('previous_pin', 'previous', 'current_pin', 'current'), revision.study, 'no_witness_loss'),
     "revision-verify": (('previous_pin', 'previous', 'current_pin', 'current', 'report'), revision.verify_study, 'verified'),
     "revision-plan": (('previous_pin', 'previous', 'current_pin', 'current', 'request'), revision.plan_recovery, 'ready'),
@@ -73,6 +77,10 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "continuity-contract": "Pin selected source fixtures, rule direction and whole-case verdicts to named target cohorts.",
+    "continuity-audit": "Check the exact critical behavior, expectations and enrolled location of each selected fixture.",
+    "continuity-verify": "Independently replay the critical-witness audit against both frozen scopes.",
+    "continuity-restore": "Reconstruct missing exact fixtures only when the target policies preserve their critical behavior.",
     "revision-study": "Cross-test two pinned policy pairs on both corpora to separate witness changes.",
     "revision-verify": "Recompute all four cells and verify the complete revision study.",
     "revision-plan": "Find prior cases that witness selected gaps under the current policy pair.",

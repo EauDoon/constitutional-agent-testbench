@@ -113,3 +113,5 @@ again. No rollback command or in-place mutation is required. Proposal and
 study reports omit fixture responses. Expanded checkpoints contain the
 original fixture data. The hashes provide reproducibility under operator-
 retained pins; reviewer identity and artifact custody are managed separately.
+
+For release decisions that depend on one named exception, use a critical-witness contract after the revision study. [Critical witnesses](CRITICAL-WITNESSES.md)
