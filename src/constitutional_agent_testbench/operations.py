@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign, continuity, impact, lineage, qualification, revision, succession
+from . import campaign, continuity, impact, joint, lineage, qualification, revision, succession
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,9 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "joint-obligations": (("roster", "delivery"), joint.reconcile, "directly_consistent"),
+    "joint-qualify": (("roster", "delivery", "policy"), joint.qualify, "qualifies"),
+    "joint-verify": (("roster", "delivery", "policy", "report"), joint.verify, "verified"),
     "consumer-pack": (('archive', 'selection'), qualification.build, None),
     "consumer-pin": (('archive', 'selection'), qualification.pin, None),
     "consumer-check": (('pack', 'pin', 'policy'), qualification.check, 'qualifies'),
@@ -90,6 +93,9 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "joint-obligations": "Locate incompatible requirements across independently selected consumers.",
+    "joint-qualify": "Evaluate one policy across a pinned consumer roster and attribute each conflict or mismatch.",
+    "joint-verify": "Replay a joint decision against the original roster, deliveries and policy.",
     "consumer-pack": "Export only selected terminal fixtures and obligations from a verified decision history.",
     "consumer-pin": "Independently derive the fingerprint of the selected portable qualification pack.",
     "consumer-check": "Test a prospective policy against pinned terminal obligations and diagnose changed rule failures.",

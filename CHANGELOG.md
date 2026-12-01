@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-01
+
+### Joint policy qualification
+
+- Reconcile pinned requirements across named consumers, locate directly contradictory declarations, and qualify a proposed policy against each unique response with replayable per-consumer results.
+
 ## [2.6.0] - 2026-12-01
 
 ### Prospective policy qualification
@@ -519,7 +525,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.3.0...v2.4.0
