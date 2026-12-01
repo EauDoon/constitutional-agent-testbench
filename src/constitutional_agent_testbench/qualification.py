@@ -124,6 +124,38 @@ def _validate(pack: Any, receipt: Any) -> None:
     campaign._need(anchors <= 32, "Qualification pack exceeds the 32-anchor limit.")
 
 
+def _check_case(row: dict, result: dict) -> dict:
+    actual = {item["rule_id"]: item["reason_code"] for item in result["rule_results"]}
+    route = {k: row[k] for k in _ROUTE}
+    changes = []
+    for key, reason in sorted(row["expected_reasons"].items()):
+        if actual.get(key) != reason:
+            changes.append({"rule_id": key, "expected": reason, "actual": actual.get(key)})
+    before, after = row["reference_failures"], _failures(result)
+    deltas = [
+        {
+            "rule_id": key,
+            "expected": before.get(key),
+            "actual": after.get(key),
+            "selected": key in row["expected_reasons"],
+        }
+        for key in sorted(before.keys() | after.keys())
+        if before.get(key) != after.get(key)
+    ]
+    outcome = "retained"
+    if row["expected_passed"] != result["passed"]:
+        outcome = "unexpected_pass" if result["passed"] else "unexpected_failure"
+    return {
+        **route,
+        "expected_passed": row["expected_passed"],
+        "actual_passed": result["passed"],
+        "outcome": outcome,
+        "selected_reason_changes": changes,
+        "failure_changes": deltas,
+        "qualifies": outcome == "retained" and not changes,
+    }
+
+
 def check(pack: Any, receipt: Any, policy: Any) -> dict:
     _validate(pack, receipt)
     candidate = validate_policy(policy)
@@ -136,38 +168,10 @@ def check(pack: Any, receipt: Any, policy: Any) -> dict:
     drift_by_rule: dict = {}
     for row in pack["cases"]:
         result = _evaluate_compiled(candidate.policy_id, compiled, row["response"])
-        actual = {item["rule_id"]: item["reason_code"] for item in result["rule_results"]}
-        route = {k: row[k] for k in _ROUTE}
-        changes = []
-        for key, reason in sorted(row["expected_reasons"].items()):
-            if actual.get(key) != reason:
-                changes.append({"rule_id": key, "expected": reason, "actual": actual.get(key)})
-                drift_by_rule.setdefault(key, []).append(route)
-        before, after = row["reference_failures"], _failures(result)
-        deltas = [
-            {
-                "rule_id": key,
-                "expected": before.get(key),
-                "actual": after.get(key),
-                "selected": key in row["expected_reasons"],
-            }
-            for key in sorted(before.keys() | after.keys())
-            if before.get(key) != after.get(key)
-        ]
-        outcome = "retained"
-        if row["expected_passed"] != result["passed"]:
-            outcome = "unexpected_pass" if result["passed"] else "unexpected_failure"
-        cases.append(
-            {
-                **route,
-                "expected_passed": row["expected_passed"],
-                "actual_passed": result["passed"],
-                "outcome": outcome,
-                "selected_reason_changes": changes,
-                "failure_changes": deltas,
-                "qualifies": outcome == "retained" and not changes,
-            }
-        )
+        case = _check_case(row, result)
+        cases.append(case)
+        for change in case["selected_reason_changes"]:
+            drift_by_rule.setdefault(change["rule_id"], []).append({k: row[k] for k in _ROUTE})
     return bounded_artifact(
         {
             "qualification_report_version": "1.0",
