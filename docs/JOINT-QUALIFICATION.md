@@ -57,3 +57,5 @@ If the owner independently selects A and C as a **new scope**, keep both old fil
 The approved policy qualifies in this new scope. The narrower policy produces `candidate_mismatch` and exits 1. Removing B from the delivery alone never alters the independently selected roster. Replacing an individual consumer selection requires a fresh pin and an explicit roster change.
 
 The workflow supports 1–16 named consumers, the existing 32-anchor per-pack limit, 8,192 unique response-rule evaluations, and the existing 1,000,000-byte JSON input/output limits. It qualifies a single declarative policy on the pinned fixtures. It cannot establish the roster's freshness, authenticate reviewer identities, or exercise release authority.
+
+To reconcile a reviewed successor while retaining every consumer, see [roster advancement](ROSTER-ADVANCEMENT.md).

@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign, continuity, impact, joint, lineage, qualification, revision, succession
+from . import advancement, campaign, continuity, impact, joint, lineage, qualification, revision, succession
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,9 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "joint-advance-proof": (("archive", "previous", "successor"), advancement.proof, None),
+    "joint-advance-review": (("roster", "delivery", "policy", "target", "evidence"), advancement.review, "ready"),
+    "joint-advance-apply": (("roster", "delivery", "policy", "target", "evidence", "report"), advancement.apply, None),
     "joint-obligations": (("roster", "delivery"), joint.reconcile, "directly_consistent"),
     "joint-qualify": (("roster", "delivery", "policy"), joint.qualify, "qualifies"),
     "joint-verify": (("roster", "delivery", "policy", "report"), joint.verify, "verified"),
@@ -93,6 +96,9 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "joint-advance-proof": "Package a replayed consumer selection and its strictly extended successor from one native archive.",
+    "joint-advance-review": "Replay proposed consumer advances and qualify the full original membership on the candidate.",
+    "joint-advance-apply": "Replay an accepted advancement review and export an ordinary delivery for the target roster.",
     "joint-obligations": "Locate incompatible requirements across independently selected consumers.",
     "joint-qualify": "Evaluate one policy across a pinned consumer roster and attribute each conflict or mismatch.",
     "joint-verify": "Replay a joint decision against the original roster, deliveries and policy.",
