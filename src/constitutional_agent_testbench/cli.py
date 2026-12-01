@@ -37,6 +37,7 @@ from .authorization import (DEFAULT_AUTHORIZATION_TTL_SECONDS, MAX_AUTHORIZATION
                             create_authorization, utc_now, verify_authorization)
 from .decision_log import (DECISION_LOG_FORMATS, compare_decision_log, import_decision_log,
                            parse_decision_log_text)
+from . import joint
 from .operations import COMMANDS, add_operation_parsers, run_operation
 
 
@@ -126,6 +127,14 @@ def _build_parser() -> argparse.ArgumentParser:
     # argparse prints every command name twice in one brace-delimited run.
     subparsers = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     add_operation_parsers(subparsers)
+
+    for name, purpose in (
+        ("joint-roster", "Assemble an independent roster from explicitly named consumer pin files."),
+        ("joint-delivery", "Assemble a delivery from explicitly named consumer pack files."),
+    ):
+        child = subparsers.add_parser(name, help=purpose, description=purpose, allow_abbrev=False)
+        child.add_argument("--member", nargs=2, metavar=("NAME", "PATH"), action="append", required=True,
+                           help="consumer name and JSON input path, repeat once per consumer")
 
     for name, inputs, help_text in (
         ("run-suite", ("suite",), "Run explicit fixture expectations; strict exit fails on mismatches."),
@@ -494,8 +503,9 @@ def _guard_output(arguments):
                     "decision", "trusted_keys", "private_key", "log"))
     try:
         destination = Path(output)
-        for field in fields:
-            raw = getattr(arguments, field, None)
+        inputs = [getattr(arguments, field, None) for field in fields]
+        inputs.extend(path for _, path in getattr(arguments, "member", ()))
+        for raw in inputs:
             if raw and raw != "-":
                 source = Path(raw)
                 if destination.resolve() == source.resolve() or (
@@ -654,6 +664,13 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
         return _run_authorization(arguments)
     if arguments.command in ("import-decision-log", "compare-decision-log"):
         return _run_decision_log(arguments)
+    if arguments.command in ("joint-roster", "joint-delivery"):
+        members = arguments.member
+        joint.validate_names([name for name, _ in members])
+        if sum(path == "-" for _, path in members) > 1:
+            raise CliUsageError("Only one JSON input may be read from standard input per command.")
+        values = {name: _load_json_argument(path) for name, path in members}
+        return joint.assemble(arguments.command, values)
     if arguments.command in COMMANDS:
         fields = COMMANDS[arguments.command][0]
         if sum(getattr(arguments, field) == "-" for field in fields) > 1:
