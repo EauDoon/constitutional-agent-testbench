@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-01
+
+### Reviewed roster advancement
+
+- Repair a joint policy decision by advancing named consumers through their selected native reviews. Replay both endpoints, retain full membership, and export a new delivery when every consumer qualifies.
+
 ## [2.7.0] - 2026-12-01
 
 ### Joint policy qualification
@@ -525,7 +531,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.7.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.4.0...v2.5.0
