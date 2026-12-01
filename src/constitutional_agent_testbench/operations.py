@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign, continuity, impact, lineage, revision, succession
+from . import campaign, continuity, impact, lineage, qualification, revision, succession
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,10 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "consumer-pack": (('archive', 'selection'), qualification.build, None),
+    "consumer-pin": (('archive', 'selection'), qualification.pin, None),
+    "consumer-check": (('pack', 'pin', 'policy'), qualification.check, 'qualifies'),
+    "consumer-verify": (('pack', 'pin', 'policy', 'report'), qualification.verify, 'verified'),
     "lineage-start": (('pin', 'state', 'contract'), lineage.start, None),
     "lineage-append": (('archive', 'pin', 'state', 'intent', 'review', 'contract'), lineage.append, None),
     "lineage-select": (('origin_pin', 'origin_state', 'origin_contract', 'reviews', 'destination_pin', 'destination_state', 'destination_contract'), lineage.select, None),
@@ -86,6 +90,10 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "consumer-pack": "Export only selected terminal fixtures and obligations from a verified decision history.",
+    "consumer-pin": "Independently derive the fingerprint of the selected portable qualification pack.",
+    "consumer-check": "Test a prospective policy against pinned terminal obligations and diagnose changed rule failures.",
+    "consumer-verify": "Recompute a prospective-policy qualification report from its pinned inputs.",
     "lineage-start": "Start an offline delivery archive from a verified native continuity contract.",
     "lineage-append": "Replay a succession decision against the preceding archived endpoint and append it.",
     "lineage-select": "Fingerprint the consumer's independently retained endpoints and ordered decisions.",

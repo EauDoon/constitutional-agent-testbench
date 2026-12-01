@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-01
+
+### Prospective policy qualification
+
+- Export selected terminal obligations from verified lineage into a pinned offline pack. Check one proposed policy, diagnose changed selected reasons and whole-case failures, and independently reproduce the report.
+
 ## [2.5.0] - 2026-12-01
 
 ### Consumer-selected decision history
@@ -513,7 +519,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.2.0...v2.3.0
