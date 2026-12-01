@@ -117,3 +117,6 @@ The receipt binds the intent, both plans, current checkpoint and complete
 successor. The procedure covers up to 32 selected anchors under the existing
 campaign replay and export limits. Adding, removing or relaxing obligations
 requires a separately selected contract.
+
+For consumers who require a specific series of approved decisions, verify the
+complete ordered path before loading its terminal contract. [Selected decision history](SELECTED-LINEAGE.md)
