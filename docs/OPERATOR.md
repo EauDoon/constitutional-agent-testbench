@@ -242,6 +242,7 @@ With `--strict-exit`, exit 1 means:
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
 | `suite-coverage` | At least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
+| `lineage-check` | The archive does not reproduce the consumer's exact ordered decisions and endpoints. |
 | `succession-review` | Any predecessor selection lacks valid placement, a continuing witness, or its declared transition. |
 | `succession-verify` | The report or successor differs from independent replay, or the reviewed succession is blocked. |
 | `continuity-audit` | A selected exact witness lost its cohort, expectations, rule transition or overall verdict transition. |
