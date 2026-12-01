@@ -242,6 +242,8 @@ With `--strict-exit`, exit 1 means:
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
 | `suite-coverage` | At least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
+| `profile-plan` | A required group lacks a qualifying catalog policy, or the exact minimum exceeds the selected limit. |
+| `profile-verify` | The proposed placement report differs from complete recomputation. |
 | `joint-advance-review` | At least one consumer in the proposed full roster fails the candidate policy. |
 | `joint-obligations` | At least two selected requirements directly contradict each other. |
 | `joint-qualify` | The proposed policy cannot be accepted across the entire selected roster. |
