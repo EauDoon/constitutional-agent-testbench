@@ -61,3 +61,5 @@ Removing the queue rule changes only the queued case's verdict. Its report ident
 A mismatched pin, invalid JSON or malformed policy exits 2. Re-export a damaged pack from the retained archive and selection, compare against the original independent pin, then rerun the candidate. To repair an incomplete archive, first [recover its verified prefix](SELECTED-LINEAGE.md#recover-and-resume). Output may be written to a separate path with `--output`. An input file cannot be used as an output.
 
 A pack carries at most 32 selected anchors. Admission checks apply the campaign limit of 8,192 rule-case evaluations and the existing 1,000,000-byte JSON artifact limit. Qualification measures the selected responses under a single policy. It does not establish behavior on unselected inputs, enroll a cohort, establish pin freshness or reviewer identity, or authorize an action.
+
+To check one proposal across several independently selected consumers, follow [joint qualification](JOINT-QUALIFICATION.md).
