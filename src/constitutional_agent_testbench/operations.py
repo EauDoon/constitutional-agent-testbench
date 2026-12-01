@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import campaign, continuity, impact, revision, succession
+from . import campaign, continuity, impact, lineage, revision, succession
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,12 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "lineage-start": (('pin', 'state', 'contract'), lineage.start, None),
+    "lineage-append": (('archive', 'pin', 'state', 'intent', 'review', 'contract'), lineage.append, None),
+    "lineage-select": (('origin_pin', 'origin_state', 'origin_contract', 'reviews', 'destination_pin', 'destination_state', 'destination_contract'), lineage.select, None),
+    "lineage-check": (('archive', 'selection'), lineage.check, 'verified'),
+    "lineage-deliver": (('archive', 'selection'), lineage.deliver, None),
+    "lineage-recover": (('archive', 'selection'), lineage.recover, None),
     "succession-review": (('previous_pin', 'previous', 'current_pin', 'current', 'contract', 'intent'), succession.review, 'ready'),
     "succession-issue": (('previous_pin', 'previous', 'current_pin', 'current', 'contract', 'intent', 'report'), succession.issue, None),
     "succession-verify": (('previous_pin', 'previous', 'current_pin', 'current', 'contract', 'intent', 'report', 'successor'), succession.verify, 'verified'),
@@ -80,6 +86,12 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "lineage-start": "Start an offline delivery archive from a verified native continuity contract.",
+    "lineage-append": "Replay a succession decision against the preceding archived endpoint and append it.",
+    "lineage-select": "Fingerprint the consumer's independently retained endpoints and ordered decisions.",
+    "lineage-check": "Verify the selected ordered decision path and identify the last independently verified prefix.",
+    "lineage-deliver": "Export the native terminal contract only after complete selected-path replay.",
+    "lineage-recover": "Export the verified archive prefix for recovery and resume.",
     "succession-review": "Examine each predecessor anchor against explicitly declared current transitions.",
     "succession-issue": "Replay an accepted succession review and export a native continuity contract.",
     "succession-verify": "Independently reproduce the reviewed lineage and the complete successor contract.",
