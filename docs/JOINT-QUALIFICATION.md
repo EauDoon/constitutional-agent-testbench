@@ -59,3 +59,5 @@ The approved policy qualifies in this new scope. The narrower policy produces `c
 The workflow supports 1–16 named consumers, the existing 32-anchor per-pack limit, 8,192 unique response-rule evaluations, and the existing 1,000,000-byte JSON input/output limits. It qualifies a single declarative policy on the pinned fixtures. It cannot establish the roster's freshness, authenticate reviewer identities, or exercise release authority.
 
 To reconcile a reviewed successor while retaining every consumer, see [roster advancement](ROSTER-ADVANCEMENT.md).
+
+If every consumer retains its original pin and the owner permits separate policy profiles, see [minimum-profile placement](POLICY-PROFILES.md).
