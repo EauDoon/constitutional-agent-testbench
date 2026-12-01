@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-01
+
+### Offline policy profile placement
+
+- Find the minimum set of candidate policy profiles covering all original consumers with their co-location requirements. Replay the full placement and export native policy, roster, delivery and qualification components for each accepted group.
+
 ## [2.8.0] - 2026-12-01
 
 ### Reviewed roster advancement
@@ -531,7 +537,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.9.0...HEAD
+[2.9.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.5.0...v2.6.0

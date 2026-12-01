@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import advancement, campaign, continuity, impact, joint, lineage, qualification, revision, succession
+from . import advancement, campaign, continuity, impact, joint, lineage, profiles, qualification, revision, succession
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,10 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "profile-request": (("roster", "catalog", "placement"), profiles.request, None),
+    "profile-plan": (("roster", "delivery", "catalog", "request"), profiles.plan, "ready"),
+    "profile-verify": (("roster", "delivery", "catalog", "request", "report"), profiles.verify, "verified"),
+    "profile-export": (("roster", "delivery", "catalog", "request", "report"), profiles.export, None),
     "joint-advance-proof": (("archive", "previous", "successor"), advancement.proof, None),
     "joint-advance-review": (("roster", "delivery", "policy", "target", "evidence"), advancement.review, "ready"),
     "joint-advance-apply": (("roster", "delivery", "policy", "target", "evidence", "report"), advancement.apply, None),
@@ -96,6 +100,10 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "profile-request": "Bind the complete roster, candidate catalog, co-location requirements and profile limit.",
+    "profile-plan": "Find the minimum qualifying policy profiles covering every selected consumer.",
+    "profile-verify": "Recompute a placement and verify its full decision and profile assignments.",
+    "profile-export": "Replay a complete placement and export a native policy, roster, delivery or qualification.",
     "joint-advance-proof": "Package a replayed consumer selection and its strictly extended successor from one native archive.",
     "joint-advance-review": "Replay proposed consumer advances and qualify the full original membership on the candidate.",
     "joint-advance-apply": "Replay an accepted advancement review and export an ordinary delivery for the target roster.",
@@ -198,6 +206,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "profile-export":
+            parser.add_argument("--profile", required=True, help="profile name from the accepted plan")
+            parser.add_argument("--component", required=True, choices=profiles.COMPONENTS, help="native artifact to export")
         if strict_field:
             parser.add_argument(
                 "--strict-exit",
@@ -208,4 +219,7 @@ def add_operation_parsers(subparsers: Any) -> None:
 
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
-    return function(*(load(getattr(arguments, field)) for field in fields))
+    inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "profile-export":
+        return function(*inputs, arguments.profile, arguments.component)
+    return function(*inputs)

@@ -37,7 +37,7 @@ from .authorization import (DEFAULT_AUTHORIZATION_TTL_SECONDS, MAX_AUTHORIZATION
                             create_authorization, utc_now, verify_authorization)
 from .decision_log import (DECISION_LOG_FORMATS, compare_decision_log, import_decision_log,
                            parse_decision_log_text)
-from . import advancement, joint
+from . import advancement, joint, profiles
 from .operations import COMMANDS, add_operation_parsers, run_operation
 
 
@@ -129,6 +129,7 @@ def _build_parser() -> argparse.ArgumentParser:
     add_operation_parsers(subparsers)
 
     for name, purpose in (
+        ("profile-catalog", "Assemble the operator-selected catalog of explicitly named policy files."),
         ("joint-roster", "Assemble an independent roster from explicitly named consumer pin files."),
         ("joint-delivery", "Assemble a delivery from explicitly named consumer pack files."),
         ("joint-advance-evidence", "Assemble named consumer proofs for a roster advancement review."),
@@ -665,12 +666,14 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
         return _run_authorization(arguments)
     if arguments.command in ("import-decision-log", "compare-decision-log"):
         return _run_decision_log(arguments)
-    if arguments.command in ("joint-roster", "joint-delivery", "joint-advance-evidence"):
+    if arguments.command in ("joint-roster", "joint-delivery", "joint-advance-evidence", "profile-catalog"):
         members = arguments.member
         joint.validate_names([name for name, _ in members])
         if sum(path == "-" for _, path in members) > 1:
             raise CliUsageError("Only one JSON input may be read from standard input per command.")
         values = {name: _load_json_argument(path) for name, path in members}
+        if arguments.command == "profile-catalog":
+            return profiles.catalog(values)
         if arguments.command == "joint-advance-evidence":
             return advancement.evidence(values)
         return joint.assemble(arguments.command, values)
