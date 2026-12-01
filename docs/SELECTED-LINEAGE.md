@@ -90,3 +90,5 @@ exactly. A verified older selection establishes an older history; freshness
 and the choice of authorized receipts require a current independent operator
 record. The check establishes reproducibility of that history, without
 authenticating reviewer identity or exercising any production authority.
+
+For a standalone check of a proposed policy against these selected obligations, see [consumer qualification](CONSUMER-QUALIFICATION.md).
