@@ -48,3 +48,5 @@ To restore the artifacts in a fresh directory, copy the independent roster, comp
 `profile-plan --strict-exit` returns 1 for a valid blocked decision. `profile-verify --strict-exit` returns 0 for a reproduced positive or negative report and 1 for a modified report. Invalid scope, omitted inputs and attempts to export an incomplete placement return 2.
 
 The exact search supports 1–16 consumers and 1–16 distinct normalized catalog policies. It evaluates each policy once per distinct pinned response, subject to the combined 8,192 response-rule limit and the existing 1,000,000-byte artifact limits. It minimizes profile count over the supplied catalog. Among equal minima it selects the lexicographically first policy-name combination, then assigns each required group to the first selected name it qualifies for. Results cover the retained fixtures only. Roster, catalog and placement authority and freshness depend on independent custody.
+
+To check that a recipient received every component under its planned profile name, see [profile handoff](PROFILE-HANDOFF.md).
