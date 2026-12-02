@@ -207,24 +207,32 @@ def verify(roster: Any, delivery: Any, choices: Any, selection: Any, report: Any
     }
 
 
-def export(
-    roster: Any, delivery: Any, choices: Any, selection: Any, report: Any, name: str, component: str
-) -> dict:
+def _accepted(roster: Any, delivery: Any, choices: Any, selection: Any, report: Any) -> dict:
     current = plan(roster, delivery, choices, selection)
     campaign._need(
         canonical_json(bounded_artifact(report)) == canonical_json(current),
         "Placement plan differs from replay.",
     )
-    campaign._need(
-        current["ready"] and name in current["profiles"] and component in COMPONENTS,
-        "Select a component of a profile in a complete, qualifying placement.",
-    )
-    members = current["profiles"][name]
+    campaign._need(current["ready"], "A complete, qualifying placement is required.")
+    return current
+
+
+def _components(roster: dict, delivery: dict, choices: dict, members: list[str], name: str) -> dict:
     subset = {"roster_version": "1.0", "pins": {owner: roster["pins"][owner] for owner in members}}
     packs = {"delivery_version": "1.0", "packs": {owner: delivery["packs"][owner] for owner in members}}
     policy = choices["policies"][name]
     checked = joint.qualify(subset, packs, policy)
     campaign._need(checked["qualifies"], "Exported profile must pass native joint qualification.")
-    return deepcopy(
-        {"roster": subset, "delivery": packs, "policy": policy, "qualification": checked}[component]
+    return {"roster": subset, "delivery": packs, "policy": policy, "qualification": checked}
+
+
+def export(
+    roster: Any, delivery: Any, choices: Any, selection: Any, report: Any, name: str, component: str
+) -> dict:
+    current = _accepted(roster, delivery, choices, selection, report)
+    campaign._need(
+        name in current["profiles"] and component in COMPONENTS,
+        "Select a component of a profile in a complete, qualifying placement.",
     )
+    parts = _components(roster, delivery, choices, current["profiles"][name], name)
+    return deepcopy(parts[component])
