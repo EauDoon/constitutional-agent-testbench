@@ -11,6 +11,12 @@ original wording.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-02
+
+### Recipient verification for policy profiles
+
+- Bind every named native component to an independent placement manifest, verify received files and group qualifications offline, and re-export a specific missing or damaged component from the pinned source.
+
 ## [2.9.0] - 2026-12-01
 
 ### Offline policy profile placement
@@ -537,7 +543,8 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.9.0...v2.10.0
 [2.9.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...v2.7.0
