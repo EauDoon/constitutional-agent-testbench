@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Callable
 from typing import Any
 
-from . import advancement, campaign, continuity, impact, joint, lineage, profiles, qualification, revision, succession
+from . import advancement, campaign, continuity, handoff, impact, joint, lineage, profiles, qualification, revision, succession
 from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
@@ -49,6 +49,9 @@ COMMANDS.update({
 })
 
 COMMANDS.update({
+    "profile-manifest": (("roster", "delivery", "catalog", "request", "plan"), handoff.manifest, None),
+    "handoff-audit": (("manifest",), handoff.audit, "ready"),
+    "handoff-redeliver": (("roster", "delivery", "catalog", "request", "plan", "audit"), handoff.redeliver, None),
     "profile-request": (("roster", "catalog", "placement"), profiles.request, None),
     "profile-plan": (("roster", "delivery", "catalog", "request"), profiles.plan, "ready"),
     "profile-verify": (("roster", "delivery", "catalog", "request", "report"), profiles.verify, "verified"),
@@ -100,6 +103,9 @@ COMMANDS.update({
 # One-line purpose per table-driven command, worded from docs/OPERATOR.md and
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
+    "profile-manifest": "Recompute a qualified placement and fingerprint every expected named native component.",
+    "handoff-audit": "Check recipient files against an independent manifest and replay complete native groups.",
+    "handoff-redeliver": "Replay the source and return a particular component requested by the recipient audit.",
     "profile-request": "Bind the complete roster, candidate catalog, co-location requirements and profile limit.",
     "profile-plan": "Find the minimum qualifying policy profiles covering every selected consumer.",
     "profile-verify": "Recompute a placement and verify its full decision and profile assignments.",
@@ -206,7 +212,10 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
-        if name == "profile-export":
+        if name == "handoff-audit":
+            parser.add_argument("--item", nargs=3, metavar=("PROFILE", "COMPONENT", "PATH"), action="append", default=[],
+                                help="explicitly named native component file, repeat for each file received")
+        if name in ("profile-export", "handoff-redeliver"):
             parser.add_argument("--profile", required=True, help="profile name from the accepted plan")
             parser.add_argument("--component", required=True, choices=profiles.COMPONENTS, help="native artifact to export")
         if strict_field:
@@ -220,6 +229,10 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
-    if arguments.command == "profile-export":
+    if arguments.command == "handoff-audit":
+        campaign._need(sum(path == "-" for _, _, path in arguments.item) + (arguments.manifest == "-") <= 1,
+                       "Only one JSON input may be read from standard input per command.")
+        return handoff.audit(load(arguments.manifest), arguments.item, load)
+    if arguments.command in ("profile-export", "handoff-redeliver"):
         return function(*inputs, arguments.profile, arguments.component)
     return function(*inputs)
