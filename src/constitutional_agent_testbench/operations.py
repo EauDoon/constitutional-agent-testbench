@@ -50,6 +50,8 @@ COMMANDS.update({
 
 COMMANDS.update({
     "profile-manifest": (("roster", "delivery", "catalog", "request", "plan"), handoff.manifest, None),
+    "handoff-locate": (("manifest",), handoff.locate, "ready"),
+    "handoff-recover": (("manifest",), handoff.recover, None),
     "handoff-audit": (("manifest",), handoff.audit, "ready"),
     "handoff-redeliver": (("roster", "delivery", "catalog", "request", "plan", "audit"), handoff.redeliver, None),
     "profile-request": (("roster", "catalog", "placement"), profiles.request, None),
@@ -104,6 +106,8 @@ COMMANDS.update({
 # docs/CORPUS.md. Used as both the --help listing entry and the description.
 COMMAND_HELP = {
     "profile-manifest": "Recompute a qualified placement and fingerprint every expected named native component.",
+    "handoff-locate": "Match unordered backup copies to manifest slots and qualify the reconstructed groups.",
+    "handoff-recover": "Recover one exact native component from explicitly supplied local backup copies.",
     "handoff-audit": "Check recipient files against an independent manifest and replay complete native groups.",
     "handoff-redeliver": "Replay the source and return a particular component requested by the recipient audit.",
     "profile-request": "Bind the complete roster, candidate catalog, co-location requirements and profile limit.",
@@ -215,7 +219,10 @@ def add_operation_parsers(subparsers: Any) -> None:
         if name == "handoff-audit":
             parser.add_argument("--item", nargs=3, metavar=("PROFILE", "COMPONENT", "PATH"), action="append", default=[],
                                 help="explicitly named native component file, repeat for each file received")
-        if name in ("profile-export", "handoff-redeliver"):
+        if name in ("handoff-locate", "handoff-recover"):
+            parser.add_argument("--copy", nargs=2, metavar=("ID", "PATH"), action="append", default=[],
+                                help="explicit backup copy identifier and path, repeat for each copy")
+        if name in ("profile-export", "handoff-redeliver", "handoff-recover"):
             parser.add_argument("--profile", required=True, help="profile name from the accepted plan")
             parser.add_argument("--component", required=True, choices=profiles.COMPONENTS, help="native artifact to export")
         if strict_field:
@@ -229,6 +236,13 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command in ("handoff-locate", "handoff-recover"):
+        campaign._need(sum(path == "-" for _, path in arguments.copy) + (arguments.manifest == "-") <= 1,
+                       "Only one JSON input may be read from standard input per command.")
+        args = (load(arguments.manifest), arguments.copy, load)
+        if arguments.command == "handoff-recover":
+            return handoff.recover(*args, arguments.profile, arguments.component)
+        return handoff.locate(*args)
     if arguments.command == "handoff-audit":
         campaign._need(sum(path == "-" for _, _, path in arguments.item) + (arguments.manifest == "-") <= 1,
                        "Only one JSON input may be read from standard input per command.")
