@@ -507,6 +507,7 @@ def _guard_output(arguments):
         destination = Path(output)
         inputs = [getattr(arguments, field, None) for field in fields]
         inputs.extend(path for _, path in getattr(arguments, "member", ()))
+        inputs.extend(path for _, path in getattr(arguments, "copy", ()))
         inputs.extend(path for _, _, path in getattr(arguments, "item", ()))
         for raw in inputs:
             if raw and raw != "-":
