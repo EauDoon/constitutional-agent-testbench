@@ -46,3 +46,23 @@ The source rebuilds its manifest, checks that the audit belongs to that handoff 
 At the recipient, point that slot's `--item` path to the replacement, keep the other seven files, then rerun the full audit. Interrupted repairs remain incomplete on the next audit. A clean recovery requires the separately retained manifest and the native component files. The source can regenerate the same files from its original inputs and accepted plan.
 
 Each native component and each manifest or audit is a separate bounded JSON artifact with the existing 1,000,000-byte limit. Files are checked one profile at a time, with up to 16 profiles, four components per profile and 16 original consumers in total. The audit describes these pinned offline artifacts and does not install policies or route traffic.
+
+## Recover components from an unordered backup
+
+A recipient who retains the trusted manifest can identify local copies even after every original filename is lost. Give each candidate a short unique ID and an explicit path. No source plan or sender is required. For example, these three IDs name three files in a partly restored backup.
+
+```bash
+copies=(--copy a backups/009.json --copy b backups/035.json --copy c backups/074.json)
+constitutional-agent-testbench handoff-locate manifest.json "${copies[@]}" --strict-exit --output located.json
+```
+
+The report maps each profile and component to the lexicographically first matching ID, or to `null` when no copy matches. The `copies` table includes all supplied IDs. Duplicate canonical JSON values have the same fingerprint, foreign JSON is `unmatched`, and an unreadable file is `unreadable`. Formatting and filenames can change. The command takes one snapshot of each explicitly supplied copy and replays the recovered groups. A strict exit of 1 means the delivery still needs attention. Inspect `audit.needed` for absent components and `audit.native_replay` for qualification failures. The nested `audit` is an ordinary version 1.0 handoff audit that the original sender can use for selective redelivery.
+
+For a slot with a matching ID, extract the native component to a separate path. The command verifies the supplied copy against the retained manifest again. It can recover an available component while other slots are missing.
+
+```bash
+constitutional-agent-testbench handoff-recover manifest.json "${copies[@]}" \
+  --profile legacy --component delivery --output restored-legacy-delivery.json
+```
+
+An absent slot exits 2 and preserves an existing output file. The recovered JSON has the original canonical content. Original whitespace and timestamps are outside the manifest. Re-run `handoff-audit` with the restored named files to verify the completed delivery. Keep the trusted manifest separately. Supply up to 128 copy IDs per invocation, each subject to the existing file limit. Only matching snapshots are retained during the command, up to 64 distinct native components.
