@@ -242,6 +242,7 @@ With `--strict-exit`, exit 1 means:
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
 | `suite-coverage` | At least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
+| `handoff-locate` | A committed component has no matching backup copy, or a reconstructed profile fails native replay. |
 | `handoff-audit` | A named native component is absent, unreadable, or mismatched, or a complete group failed native replay. |
 | `profile-plan` | A required group lacks a qualifying catalog policy, or the exact minimum exceeds the selected limit. |
 | `profile-verify` | The proposed placement report differs from complete recomputation. |

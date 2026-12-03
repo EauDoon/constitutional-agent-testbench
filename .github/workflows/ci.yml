@@ -43,7 +43,8 @@ jobs:
   verify:
     name: ${{ matrix.os }} Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    # This lane also runs the coverage suite and verifies both installed distributions.
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && matrix.python == '3.12' && 10 || 5 }}
     strategy:
       fail-fast: false
       matrix:

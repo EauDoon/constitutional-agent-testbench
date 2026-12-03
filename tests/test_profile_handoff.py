@@ -238,3 +238,82 @@ class HandoffTests(TestCase):
                 "roster",
                 "-",
             )
+
+    def test_locate_backups_uses_independent_fingerprints_and_replays_native_groups(self):
+        copies = [(f"b{i}", v) for i, v in enumerate(self.parts.values())]
+        copies.extend([("a0", copies[0][1]), ("other", self.source[2])])
+        expected = {fingerprint(val): label for label, val in sorted(copies, reverse=True)}
+        seen = []
+        def load(value):
+            seen.append(value)
+            return value
+        report = handoff.locate(self.manifest, copies, load)
+        self.assertEqual(len(seen), len(copies))
+        self.assertEqual(report["audit"], self.inspect(self.manifest, self.parts))
+        self.assertTrue(report["ready"])
+        self.assertEqual(report["copies"]["other"], "unmatched")
+        for (name, key), part in self.parts.items():
+            self.assertEqual(report["locations"][name][key], expected[fingerprint(part)])
+            self.assertEqual(handoff.recover(self.manifest, copies, load, name, key), part)
+        self.assertEqual(report, handoff.locate(self.manifest, list(reversed(copies)), load))
+
+    def test_partial_inventory_can_be_redelivered_from_the_prior_source(self):
+        copies = [(f"id{i}", v) for i, (slot, v) in enumerate(self.parts.items())
+                  if slot != ("legacy", "delivery")]
+        def load(v):
+            if v is None:
+                raise JsonInputError("Malformed copy.")
+            return v
+        copies.append(("bad", None))
+        report = handoff.locate(self.manifest, copies, load)
+        self.assertIsNone(report["locations"]["legacy"]["delivery"])
+        self.assertFalse(report["ready"])
+        self.assertEqual(report["copies"]["bad"], "unreadable")
+        self.assertEqual(report["audit"]["native_replay"], {"current": True, "legacy": None})
+        with self.assertRaises(WorkflowInputError):
+            handoff.recover(self.manifest, copies, load, "legacy", "delivery")
+        delivered = handoff.redeliver(*self.source, report["audit"], "legacy", "delivery")
+        self.assertTrue(handoff.locate(self.manifest, [*copies, ("restored", delivered)], load)["ready"])
+
+    def test_bounded_inventory_validates_ids_before_read_and_distinguishes_native_failure(self):
+        def no_read(_):
+            self.fail("Invalid inventory should fail before reading backup files.")
+        for rows in ([("a", 1), ("a", 2)], [("../label", 1)], [(f"b{i}", i) for i in range(129)]):
+            with self.assertRaises(WorkflowInputError):
+                handoff.locate(self.manifest, rows, no_read)
+        with self.assertRaises(WorkflowInputError):
+            handoff.recover(self.manifest, [], no_read, "unknown", "roster")
+        empty = handoff.locate(self.manifest, [(f"b{i}", {}) for i in range(128)], lambda x: x)
+        self.assertEqual(len(empty["audit"]["needed"]), 8)
+        self.assertFalse(empty["ready"])
+        wrong = deepcopy(self.manifest)
+        wrong["profiles"]["current"]["consumers"] = ["a"]
+        rows = [(f"b{i}", v) for i, v in enumerate(self.parts.values())]
+        result = handoff.locate(wrong, rows, lambda x: x)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["audit"]["needed"], [])
+        self.assertFalse(result["audit"]["native_replay"]["current"])
+
+    def test_cli_inventory_safe_output_and_single_input_stream(self):
+        with tempfile.TemporaryDirectory() as temp:
+            m = Path(temp) / "manifest"
+            part = Path(temp) / "copy"
+            m.write_text(json.dumps(self.manifest))
+            part.write_text(json.dumps(self.parts["current", "delivery"]))
+            base = [sys.executable, "-m", "constitutional_agent_testbench"]
+            select = ["--profile", "current", "--component", "delivery"]
+            env = {**os.environ, "PYTHONPATH": str(Path(handoff.__file__).resolve().parents[1])}
+            def cli(code, *args, data=""):
+                result = subprocess.run([*base, *map(str, args)], capture_output=True, text=True,
+                                        input=data, cwd=temp, env=env)
+                self.assertEqual(result.returncode, code, result.stderr)
+                return json.loads(result.stderr if code == 2 else result.stdout)
+            backup = part.read_bytes()
+            cli(2, "handoff-recover", m, "--copy", "part", part, *select, "--output", part)
+            self.assertEqual(part.read_bytes(), backup)
+            self.assertEqual(cli(0, "handoff-recover", m, "--copy", "c", "-", *select,
+                                 data=backup.decode()), self.parts["current", "delivery"])
+            cli(2, "handoff-locate", "-", "--copy", "c", "-")
+            cli(2, "handoff-recover", m, "--copy", "a", "-", "--copy", "b", "-", *select)
+            self.assertEqual(cli(1, "handoff-locate", m, "--strict-exit")["locations"]["current"]["delivery"],
+                             None)

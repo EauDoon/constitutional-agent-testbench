@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from copy import deepcopy
+import json
 from typing import Any
 
 from . import campaign, joint, profiles
@@ -161,3 +162,63 @@ def redeliver(
     )
     parts = profiles._components(roster, delivery, catalog, expected["profiles"][name]["consumers"], name)
     return deepcopy(parts[component])
+
+
+MAX_BACKUP_COPIES = 128
+
+
+def _inventory(copies: list, wanted: set, load: Callable[[Any], Any]) -> tuple[dict, dict, dict]:
+    """Keep one bounded canonical snapshot per matching digest. Read every supplied file once."""
+    campaign._need(len(copies) <= MAX_BACKUP_COPIES, "A recovery inventory allows at most 128 copies.")
+    sources = {}
+    for label, source in copies:
+        campaign._identifier(label)
+        campaign._need(label not in sources, "Backup copy identifiers must be unique.")
+        sources[label] = source
+
+    snapshots, selected, observations = {}, {}, {}
+    for label, source in sorted(sources.items()):
+        try:
+            value = bounded_artifact(load(source))
+            digest = _digest(value)
+        except TestbenchError:
+            observations[label] = "unreadable"
+            continue
+        if digest not in wanted:
+            observations[label] = "unmatched"
+            continue
+        observations[label] = digest
+        if digest not in snapshots:
+            snapshots[digest] = canonical_json(value).encode("utf-8")
+            selected[digest] = label
+    return snapshots, selected, observations
+
+
+def locate(expected: Any, copies: list, load: Callable[[Any], Any]) -> dict:
+    groups = _groups(expected)
+    wanted = {digest for group in groups.values() for digest in group["components"].values()}
+    snapshots, selected, observations = _inventory(copies, wanted, load)
+    locations, items = {}, []
+    for name, group in sorted(groups.items()):
+        locations[name] = {}
+        for key, digest in group["components"].items():
+            locations[name][key] = selected.get(digest)
+            if digest in snapshots:
+                items.append((name, key, digest))
+    report = audit(expected, items, lambda digest: json.loads(snapshots[digest]))
+    return bounded_artifact({
+        "handoff_inventory_version": "1.0",
+        "copies": observations,
+        "locations": locations,
+        "audit": report,
+        "ready": report["ready"],
+    })
+
+
+def recover(expected: Any, copies: list, load: Callable[[Any], Any], name: str, component: str) -> Any:
+    groups = _groups(expected)
+    campaign._need(name in groups and component in profiles.COMPONENTS, "Unknown recovery slot.")
+    digest = groups[name]["components"][component]
+    snapshots, _, _ = _inventory(copies, {digest}, load)
+    campaign._need(digest in snapshots, "No backup copy matches the selected manifest slot.")
+    return json.loads(snapshots[digest])
