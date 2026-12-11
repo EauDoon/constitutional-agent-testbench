@@ -35,6 +35,18 @@ class WitnessTests(unittest.TestCase):
         with self.assertRaises(WorkflowInputError):
             witness_gate_suite(POLICY, witness_subset(POLICY, SUITE, ["a"]), ["a"])
 
+    def test_gate_names_each_selected_rule_and_its_first_applicable_cases(self):
+        ready = witness_gate(POLICY, SUITE, ["a"])
+        self.assertEqual(ready["witnesses"], {"a": {"isolated_negative": "a-only", "applicable_positive": "all"}})
+        partial = witness_gate(POLICY, SUITE, ["guarded", "b"])
+        self.assertFalse(partial["ready"])
+        self.assertEqual(partial["witnesses"], {
+            "b": {"isolated_negative": None, "applicable_positive": "all"},
+            "guarded": {"isolated_negative": None, "applicable_positive": None}})
+        self.assertNotIn("PRIVATE", json.dumps(partial))
+        handoff = witness_gate_suite(POLICY, SUITE, ["a"])
+        self.assertEqual(witness_gate(POLICY, handoff, ["a"]), ready)
+
     def test_map_distinguishes_guard_skip_masking_and_sole_failure(self):
         result = witness_map(POLICY, SUITE)
         self.assertEqual(result["never_applicable"], ["guarded"])

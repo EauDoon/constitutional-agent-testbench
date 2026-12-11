@@ -13,6 +13,8 @@ original wording.
 
 ### Added
 
+- Witness gate reports name the selected rules and the fixture on each side of their gate.
+
 - Export a compact, replayable suite containing an applicable pass and an isolated failure for every selected rule.
 
 ## [2.11.0] - 2026-12-03
