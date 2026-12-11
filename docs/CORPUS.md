@@ -242,3 +242,14 @@ receipt and replay report omit raw values; share a bundle only with recipients
 who may receive its inputs. Receipts are recomputable consistency checks, not
 signatures: a party able to replace both inputs and receipt can create new valid
 evidence. Comparing against a separately retained receipt detects changed inputs.
+
+## Hand off both sides of a witness gate
+
+Save the rule IDs to check as a JSON array in `rules.json`. Export and verify the handoff with the same policy and selection:
+
+```sh
+constitutional-agent-testbench witness-gate-suite policy.json suite.json rules.json --output handoff.json
+constitutional-agent-testbench witness-gate policy.json handoff.json rules.json --strict-exit
+```
+
+The export keeps the first isolated failure and first applicable pass for each rule, counts a shared case once, and preserves source order and assertions. A skipped conditional rule cannot supply its positive case. An incomplete selection exits with an input error before writing the handoff.

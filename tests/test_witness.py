@@ -3,7 +3,7 @@ import copy
 import json
 import unittest
 
-from constitutional_agent_testbench import compare_witnesses, witness_gate, witness_map, witness_subset, WorkflowInputError
+from constitutional_agent_testbench import compare_witnesses, witness_gate, witness_gate_suite, witness_map, witness_subset, WorkflowInputError
 
 
 def rule(key):
@@ -20,6 +20,21 @@ SUITE = {"suite_version": "1.1", "cases": [
 
 
 class WitnessTests(unittest.TestCase):
+    def test_gate_suite_retains_both_sides_and_deduplicates_shared_cases(self):
+        policy = {"policy_id": "two", "schema_version": "1.2", "rules": [rule("a"), rule("b")]}
+        suite = copy.deepcopy(SUITE)
+        suite["cases"].append({**suite["cases"][0], "case_id": "another-pass"})
+        original = copy.deepcopy(suite)
+        subset = witness_gate_suite(policy, suite, ["b", "a"])
+        self.assertEqual(subset["cases"], original["cases"][:3])
+        self.assertTrue(witness_gate(policy, subset, ["a", "b"])["ready"])
+        subset["cases"].clear()
+        self.assertEqual(suite, original)
+        with self.assertRaises(WorkflowInputError):
+            witness_gate_suite(POLICY, SUITE, ["guarded"])
+        with self.assertRaises(WorkflowInputError):
+            witness_gate_suite(POLICY, witness_subset(POLICY, SUITE, ["a"]), ["a"])
+
     def test_map_distinguishes_guard_skip_masking_and_sole_failure(self):
         result = witness_map(POLICY, SUITE)
         self.assertEqual(result["never_applicable"], ["guarded"])
