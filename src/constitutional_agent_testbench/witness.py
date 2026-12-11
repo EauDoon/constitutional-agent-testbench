@@ -66,8 +66,10 @@ def witness_gate(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dic
     selected = _selection(rules, rows)
     negative = [key for key in selected if not rows[key]["isolated"]]
     positive = [key for key in selected if not rows[key]["satisfied"]]
-    return {"policy_id": identifier, "ready": not negative and not positive,
-            "missing_isolated_negative": negative, "missing_applicable_positive": positive}
+    witnesses = {key: {"isolated_negative": next(iter(rows[key]["isolated"]), None),
+                       "applicable_positive": rows[key]["first_positive"]} for key in selected}
+    return bounded_artifact({"policy_id": identifier, "ready": not negative and not positive, "witnesses": witnesses,
+                             "missing_isolated_negative": negative, "missing_applicable_positive": positive})
 
 
 def witness_subset(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
