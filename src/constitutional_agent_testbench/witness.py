@@ -9,7 +9,8 @@ from .workflow import WorkflowInputError, bounded_artifact
 
 def _index(policy: Policy | dict[str, Any], suite: Any) -> tuple[str, dict[str, Any], dict[tuple[str, ...], list[str]]]:
     current = validate_policy(policy)
-    rows: dict[str, Any] = {rule.rule_id: {"isolated": [], "blocked": [], "satisfied": 0, "skipped": 0}
+    rows: dict[str, Any] = {rule.rule_id: {"isolated": [], "blocked": [], "satisfied": 0, "skipped": 0,
+                                          "first_positive": None}
                             for rule in current.rules}
     cohorts: dict[tuple[str, ...], list[str]] = defaultdict(list)
     for case in evaluate_suite(current, suite)["cases"]:
@@ -20,6 +21,8 @@ def _index(policy: Policy | dict[str, Any], suite: Any) -> tuple[str, dict[str, 
             bucket = rows[row["rule_id"]]
             if row["passed"]:
                 bucket["skipped" if row["reason_code"] == "RULE_NOT_APPLICABLE" else "satisfied"] += 1
+                if row["reason_code"] != "RULE_NOT_APPLICABLE" and bucket["first_positive"] is None:
+                    bucket["first_positive"] = case["case_id"]
             else:
                 bucket["blocked"].append(case["case_id"])
                 if len(failed) == 1:
@@ -75,6 +78,20 @@ def witness_subset(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> d
     wanted = {case for key in selected for case in rows[key]["isolated"]}
     if any(not rows[key]["isolated"] for key in selected):
         raise WorkflowInputError("Every selected rule needs an isolated failure before exporting a witness suite.")
+    fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in wanted]
+    return bounded_artifact(fixtures)
+
+
+def witness_gate_suite(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
+    """Export the first isolated negative and first applicable positive for each selected rule."""
+    fixtures = validate_suite(suite)
+    _, rows, _ = _index(policy, fixtures)
+    wanted = set()
+    for key in _selection(rules, rows):
+        row = rows[key]
+        if not row["isolated"] or row["first_positive"] is None:
+            raise WorkflowInputError(f"Rule {key} needs both an isolated failure and an applicable pass.")
+        wanted.update((row["isolated"][0], row["first_positive"]))
     fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in wanted]
     return bounded_artifact(fixtures)
 

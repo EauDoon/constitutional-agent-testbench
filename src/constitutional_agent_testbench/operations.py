@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 from . import advancement, campaign, continuity, handoff, impact, joint, lineage, profiles, qualification, revision, succession
-from .witness import compare_witnesses, witness_gate, witness_map, witness_subset
+from .witness import compare_witnesses, witness_gate, witness_gate_suite, witness_map, witness_subset
 from .inspection import inspect_policy, inspect_suite
 from .curation import merge_suites, select_suite, reduce_suite
 from .triage import triage_suite
@@ -45,6 +45,7 @@ COMMANDS.update({
     "witness-map": (("policy", "suite"), witness_map, None),
     "witness-gate": (("policy", "suite", "rules"), witness_gate, "ready"),
     "witness-subset": (("policy", "suite", "rules"), witness_subset, None),
+    "witness-gate-suite": (("policy", "suite", "rules"), witness_gate_suite, None),
     "compare-witnesses": (("policy", "candidate", "suite"), compare_witnesses, "retained_isolation"),
 })
 
@@ -159,6 +160,7 @@ COMMAND_HELP = {
     "witness-map": "Find isolated negative fixtures, guard skips and rules failing only together.",
     "witness-gate": "Require isolated negatives and applicable positives for selected rule IDs.",
     "witness-subset": "Export independent negative fixtures for each selected rule in source order.",
+    "witness-gate-suite": "Export both sides of the witness gate for the selected rules in source order.",
     "compare-witnesses": "Compare isolated witness coverage before and after a policy change.",
     "inspect-policy": "Inventory rule kinds, paths and ancestors without values.",
     "inspect-suite": (

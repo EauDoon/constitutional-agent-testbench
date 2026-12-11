@@ -11,6 +11,10 @@ original wording.
 
 ## [Unreleased]
 
+### Added
+
+- Export a compact, replayable suite containing an applicable pass and an isolated failure for every selected rule.
+
 ## [2.11.0] - 2026-12-03
 
 ### Recover policy profiles from unlabeled backups
