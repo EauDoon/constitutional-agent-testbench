@@ -117,6 +117,24 @@ def witness_gate_suite(policy: Policy | dict[str, Any], suite: Any, rules: Any) 
     return bounded_artifact(fixtures)
 
 
+def witness_comparison_suite(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
+                             suite: Any, rules: Any) -> dict[str, Any]:
+    """Export the first available witnesses on both revisions for an exact gate comparison."""
+    fixtures = validate_suite(suite)
+    _, old, _ = _index(policy, fixtures)
+    selected = _selection(rules, old)
+    _, new, _ = _index(candidate, fixtures)
+    wanted = set()
+    for rows in (old, new):
+        for key in selected:
+            if key in rows:
+                wanted.update(case for case in _first_witnesses(rows[key]).values() if case is not None)
+    if not wanted:
+        raise WorkflowInputError("No selected rule has a witness under either policy.")
+    fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in wanted]
+    return bounded_artifact(fixtures)
+
+
 def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
                           suite: Any, rules: Any) -> dict[str, Any]:
     """Compare both kinds of witness for selected baseline rules on one fixed suite."""
