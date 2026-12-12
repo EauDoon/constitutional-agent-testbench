@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Witness gate comparisons show the previous and current fixture IDs when the first witness changes, even if both policies remain ready.
+
 - Witness gate comparisons identify the selected rules that gained an isolated failure or an applicable pass and list the gaps still open.
 
 - Compare both sides of selected witness gates across a policy change. The report separates regressions from gaps that already existed.
