@@ -122,6 +122,7 @@ artifacts: list[dict[str, Any]] = [
     suite_coverage(policy, suite),
     compare_policies(policy, raw_policy, suite),
     compare_witness_gates(policy, raw_policy, suite, ["blocked"]),
+    compare_witness_gates(policy, raw_policy, suite, ["blocked"], include_witnesses=True),
     witness_comparison_suite(policy, raw_policy, suite, ["blocked"]),
     compare_witnesses(policy, raw_policy, suite), witness_map(policy, suite),
     witness_subset(policy, suite, ["blocked"]), witness_gate(policy, suite, ["blocked"]),
