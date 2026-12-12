@@ -136,8 +136,8 @@ def witness_comparison_suite(policy: Policy | dict[str, Any], candidate: Policy 
 
 
 def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
-                          suite: Any, rules: Any) -> dict[str, Any]:
-    """Compare both kinds of witness for selected baseline rules on one fixed suite."""
+                          suite: Any, rules: Any, *, include_witnesses: bool = False) -> dict[str, Any]:
+    """Compare selected rules and optionally include both sets of first witness IDs."""
     old_id, old, _ = _index(policy, suite)
     selected = _selection(rules, old)
     new_id, new, _ = _index(candidate, suite)
@@ -152,7 +152,7 @@ def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | d
             witness_changes[key] = {"before": before, "after": after}
     lost_negative = sorted(set(after_negative) - set(before_negative))
     lost_positive = sorted(set(after_positive) - set(before_positive))
-    return bounded_artifact({
+    report: dict[str, Any] = {
         "baseline": old_id, "candidate": new_id, "selected_rules": selected,
         "baseline_ready": not before_negative and not before_positive,
         "candidate_ready": not removed and not after_negative and not after_positive,
@@ -162,7 +162,13 @@ def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | d
         "gained_applicable_positive": sorted(set(before_positive).difference(after_positive, removed)),
         "missing_isolated_negative": after_negative, "missing_applicable_positive": after_positive,
         "retained_witnesses": not removed and not lost_negative and not lost_positive,
-    })
+    }
+    if include_witnesses:
+        report["witnesses"] = {
+            key: {"before": _first_witnesses(old[key]), "after": _first_witnesses(new[key]) if key in new else None}
+            for key in selected
+        }
+    return bounded_artifact(report)
 
 
 def compare_witnesses(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:

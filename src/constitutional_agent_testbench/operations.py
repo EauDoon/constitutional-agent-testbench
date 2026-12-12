@@ -226,6 +226,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
         if name == "compare-witness-gates":
+            parser.add_argument("--include-witnesses", action="store_true",
+                                help="include first witness case IDs for every selected rule in both revisions")
             parser.add_argument("--require-ready", action="store_true",
                                 help="return 1 unless the candidate has both witnesses for every selected rule")
         if name == "handoff-audit":
@@ -248,6 +250,8 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "compare-witness-gates":
+        return function(*inputs, include_witnesses=arguments.include_witnesses)
     if arguments.command in ("handoff-locate", "handoff-recover"):
         campaign._need(sum(path == "-" for _, path in arguments.copy) + (arguments.manifest == "-") <= 1,
                        "Only one JSON input may be read from standard input per command.")
