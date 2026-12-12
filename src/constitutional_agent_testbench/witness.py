@@ -77,13 +77,17 @@ def _check_export(rows: dict[str, Any], selected: list[str], *, require_pass: bo
         raise WorkflowInputError(" ".join(gaps))
 
 
+def _first_witnesses(row: dict[str, Any]) -> dict[str, str | None]:
+    return {"isolated_negative": next(iter(row["isolated"]), None),
+            "applicable_positive": row["first_positive"]}
+
+
 def witness_gate(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
     """Require an isolated negative and an applicable positive for each selected rule."""
     identifier, rows, _ = _index(policy, suite)
     selected = _selection(rules, rows)
     negative, positive = _missing_witnesses(rows, selected)
-    witnesses = {key: {"isolated_negative": next(iter(rows[key]["isolated"]), None),
-                       "applicable_positive": rows[key]["first_positive"]} for key in selected}
+    witnesses = {key: _first_witnesses(rows[key]) for key in selected}
     return bounded_artifact({"policy_id": identifier, "ready": not negative and not positive, "witnesses": witnesses,
                              "missing_isolated_negative": negative, "missing_applicable_positive": positive})
 
@@ -121,14 +125,20 @@ def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | d
     new_id, new, _ = _index(candidate, suite)
     removed = [key for key in selected if key not in new]
     before_negative, before_positive = _missing_witnesses(old, selected)
-    after_negative, after_positive = _missing_witnesses(new, [key for key in selected if key in new])
+    retained = [key for key in selected if key in new]
+    after_negative, after_positive = _missing_witnesses(new, retained)
+    witness_changes = {}
+    for key in retained:
+        before, after = _first_witnesses(old[key]), _first_witnesses(new[key])
+        if before != after:
+            witness_changes[key] = {"before": before, "after": after}
     lost_negative = sorted(set(after_negative) - set(before_negative))
     lost_positive = sorted(set(after_positive) - set(before_positive))
     return bounded_artifact({
         "baseline": old_id, "candidate": new_id, "selected_rules": selected,
         "baseline_ready": not before_negative and not before_positive,
         "candidate_ready": not removed and not after_negative and not after_positive,
-        "removed_rules": removed,
+        "removed_rules": removed, "witness_changes": witness_changes,
         "lost_isolated_negative": lost_negative, "lost_applicable_positive": lost_positive,
         "gained_isolated_negative": sorted(set(before_negative).difference(after_negative, removed)),
         "gained_applicable_positive": sorted(set(before_positive).difference(after_positive, removed)),
