@@ -47,6 +47,36 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_incomplete_witness_exports_identify_each_gap_and_preserve_previous_output(self):
+        policy = self.save("catalog.json", {"schema_version": "1.2", "policy_id": "catalog", "rules": [
+            {"rule_id": "title", "kind": "required_field", "path": "title"},
+            {"rule_id": "serial", "kind": "required_field", "path": "serial"},
+            {"rule_id": "lot", "kind": "required_field", "path": "lot",
+             "when": [{"path": "mode", "values": ["batch"]}]},
+        ]})
+        suite = self.save("incomplete.json", {"suite_version": "1.0", "cases": [
+            {"case_id": "no-serial", "response": {"title": "synthetic value"}, "expected_passed": False},
+        ]})
+        output = self.root / "saved.json"
+        output.write_bytes(b"previous")
+        for command, selection, message in (
+            ("witness-gate-suite", ["title", "serial", "lot"],
+             "Missing isolated failures for lot, title. Missing applicable passes for lot, serial."),
+            ("witness-gate-suite", ["serial"], "Missing applicable passes for serial."),
+            ("witness-gate-suite", ["title"], "Missing isolated failures for title."),
+            ("witness-subset", ["title", "serial", "lot"], "Missing isolated failures for lot, title."),
+        ):
+            with self.subTest(command=command, selection=selection):
+                code, result = self.call(command, policy, suite, "-", "--output", str(output),
+                                         stdin=json.dumps(selection))
+                self.assertEqual(code, 2)
+                self.assertEqual(result, {"error": {"code": "INVALID_WORKFLOW", "message": message}})
+                self.assertEqual(output.read_bytes(), b"previous")
+
+        code, subset = self.call("witness-subset", policy, suite, "-", stdin='["serial"]')
+        self.assertEqual(code, 0)
+        self.assertEqual(subset, json.loads(Path(suite).read_text(encoding="utf-8")))
+
     def test_output_guard_precedes_read_and_protects_inputs_and_hardlinks(self):
         for target in ("-", self.policy, str(Path(self.policy).parent / "." / "policy.json")):
             with patch("constitutional_agent_testbench.cli._load_json_argument", side_effect=AssertionError("read")):
