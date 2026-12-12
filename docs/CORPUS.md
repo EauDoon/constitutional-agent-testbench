@@ -255,3 +255,13 @@ constitutional-agent-testbench witness-gate policy.json handoff.json rules.json 
 The export keeps the first isolated failure and first applicable pass for each rule, counts a shared case once, and preserves source order and assertions. A skipped conditional rule cannot supply its positive case. If evidence is incomplete, the export exits 2 and leaves any existing handoff untouched. The error lists all selected rules missing an isolated failure and all those missing an applicable pass. A rule missing both appears in both lists. The negative-only `witness-subset` export reports only missing isolated failures.
 
 The gate report maps each selected rule to the IDs of its first isolated negative and applicable positive under `witnesses`. A missing side is `null`. These IDs identify the cases to inspect in the exported suite.
+
+## Check a policy revision against the same handoff
+
+```sh
+constitutional-agent-testbench compare-witness-gates policy.json candidate.json handoff.json rules.json --strict-exit
+```
+
+Select rule IDs from the original policy. A narrower condition can preserve an isolated failure while making the only passing fixture inapplicable. The comparison lists such rules in `lost_applicable_positive`. It lists rules that lost their last isolated failure in `lost_isolated_negative` and removed selections in `removed_rules`. A replacement fixture counts if it supplies the same kind of evidence. Matching uses rule IDs.
+
+Strict mode exits 1 for any of those losses. An existing gap on both sides can yield `retained_witnesses: true` and `candidate_ready: false`. To require complete coverage, also run `witness-gate` against the candidate. The original `compare-witnesses` command still compares isolated failure IDs across all rules.

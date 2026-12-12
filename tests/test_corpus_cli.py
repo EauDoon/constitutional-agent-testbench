@@ -47,6 +47,53 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_compare_selected_witness_gates_tracks_both_sides_and_removals(self):
+        rule = {"rule_id": "serial", "kind": "required_field", "path": "serial"}
+        policy = {"policy_id": "catalog", "schema_version": "1.2", "rules": [rule]}
+        base = self.save("base.json", policy)
+        suite = self.save("fixtures.json", {"suite_version": "1.0", "cases": [
+            {"case_id": "good", "response": {"serial": "SYNTHETIC", "mode": "review"}, "expected_passed": True},
+            {"case_id": "bad", "response": {"mode": "active"}, "expected_passed": False}]})
+
+        def candidate(mode):
+            guarded = {**rule, "when": [{"path": "mode", "values": [mode]}]}
+            return self.save(mode + ".json", {**policy, "policy_id": mode, "rules": [guarded]})
+
+        active, review = candidate("active"), candidate("review")
+        other = self.save("other.json", {**policy, "rules": [{**rule, "rule_id": "renamed"}]})
+        self.assertEqual(self.call("compare-witnesses", base, active, suite, "--strict-exit")[0], 0)
+        for old, new, negative, positive, removed in (
+            (base, active, [], ["serial"], []),
+            (base, review, ["serial"], [], []),
+            (base, other, [], [], ["serial"]),
+            (active, active, [], [], []),
+            (active, base, [], [], []),
+        ):
+            with self.subTest(old=old, new=new):
+                code, report = self.call("compare-witness-gates", old, new, suite, "-", "--strict-exit",
+                                         stdin='["serial"]')
+                retained = not (negative or positive or removed)
+                self.assertEqual(code, 0 if retained else 1)
+                self.assertEqual(report["baseline_ready"], old == base)
+                self.assertEqual(report["candidate_ready"], new == base)
+                self.assertEqual(report["retained_witnesses"], retained)
+                self.assertEqual(report["lost_isolated_negative"], negative)
+                self.assertEqual(report["lost_applicable_positive"], positive)
+                self.assertEqual(report["removed_rules"], removed)
+                self.assertNotIn("SYNTHETIC", json.dumps(report))
+        replacement = json.loads(Path(suite).read_text(encoding="utf-8"))
+        replacement["cases"].append({"case_id": "also-good", "response": {"serial": "SYNTHETIC", "mode": "active"},
+                                     "expected_passed": True})
+        code, report = self.call("compare-witness-gates", base, active, self.save("extra.json", replacement),
+                                 "-", "--strict-exit", stdin='["serial"]')
+        self.assertEqual((code, report["candidate_ready"], report["lost_applicable_positive"]), (0, True, []))
+        output = self.root / "previous.json"
+        output.write_bytes(b"previous")
+        for selection in ('["serial", "serial"]', '["unknown"]'):
+            code, _ = self.call("compare-witness-gates", base, active, suite, "-", "--output", str(output),
+                                stdin=selection)
+            self.assertEqual((code, output.read_bytes()), (2, b"previous"))
+
     def test_incomplete_witness_exports_identify_each_gap_and_preserve_previous_output(self):
         policy = self.save("catalog.json", {"schema_version": "1.2", "policy_id": "catalog", "rules": [
             {"rule_id": "title", "kind": "required_field", "path": "title"},
