@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Witness gate comparisons identify the selected rules that gained an isolated failure or an applicable pass and list the gaps still open.
+
 - Compare both sides of selected witness gates across a policy change. The report separates regressions from gaps that already existed.
 - Witness gate reports name the selected rules and the fixture on each side of their gate.
 

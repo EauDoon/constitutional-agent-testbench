@@ -130,6 +130,9 @@ def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | d
         "candidate_ready": not removed and not after_negative and not after_positive,
         "removed_rules": removed,
         "lost_isolated_negative": lost_negative, "lost_applicable_positive": lost_positive,
+        "gained_isolated_negative": sorted(set(before_negative).difference(after_negative, removed)),
+        "gained_applicable_positive": sorted(set(before_positive).difference(after_positive, removed)),
+        "missing_isolated_negative": after_negative, "missing_applicable_positive": after_positive,
         "retained_witnesses": not removed and not lost_negative and not lost_positive,
     })
 
