@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Export a compact suite for `compare-witness-gates` with `witness-comparison-suite`. It includes the fixtures needed by either policy.
+
 - Witness gate comparisons show the previous and current fixture IDs when the first witness changes, even if both policies remain ready.
 
 - Witness gate comparisons identify the selected rules that gained an isolated failure or an applicable pass and list the gaps still open.
