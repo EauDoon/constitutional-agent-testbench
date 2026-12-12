@@ -772,6 +772,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             result["unexercised_passes"] or result["unexercised_failures"])
         reason_gap = arguments.strict_reasons and bool(result["rules_missing_reason_codes"])
         return 1 if outcome_gap or reason_gap else 0
+    if arguments.command == "compare-witness-gates" and arguments.require_ready and not result["candidate_ready"]:
+        return 1
     if getattr(arguments, "strict_exit", False):
         if arguments.command in COMMANDS:
             return 0 if result[COMMANDS[arguments.command][2]] else 1

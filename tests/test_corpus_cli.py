@@ -47,6 +47,24 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_require_candidate_readiness_distinguishes_shared_gaps_from_regressions(self):
+        selection = self.save("rules.json", ["r"])
+        missing = self.save("partial.json", {"suite_version": "1.0", "cases": [
+            {"case_id": "ok", "response": {"action": False}, "expected_passed": True}]})
+        args = ("compare-witness-gates", self.policy, self.policy, missing, selection)
+        code, report = self.call(*args, "--strict-exit")
+        self.assertEqual(code, 0)
+        self.assertFalse(report["candidate_ready"])
+        self.assertEqual(self.call(*args, "--require-ready"), (1, report))
+        out = self.root / "comparison.json"
+        self.assertEqual(self.call(*args, "--require-ready", "--strict-exit", "--output", str(out))[0], 1)
+        self.assertEqual(json.loads(out.read_text()), report)
+        self.assertEqual(self.call(*args[:3], self.suite, selection, "--require-ready")[0], 0)
+        removed = self.save("new.json", {"schema_version": "1.0", "policy_id": "new",
+            "rules": [{"rule_id": "other", "kind": "false", "path": "action"}]})
+        code, report = self.call(*args[:2], removed, missing, selection, "--require-ready")
+        self.assertEqual((code, report["removed_rules"]), (1, ["r"]))
+
     def test_comparison_suite_keeps_witnesses_for_both_policies(self):
         def policy(mode):
             return self.save(mode + ".json", {"schema_version": "1.2", "policy_id": "catalog", "rules": [
