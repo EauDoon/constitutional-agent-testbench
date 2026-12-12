@@ -113,6 +113,27 @@ def witness_gate_suite(policy: Policy | dict[str, Any], suite: Any, rules: Any) 
     return bounded_artifact(fixtures)
 
 
+def compare_witness_gates(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
+                          suite: Any, rules: Any) -> dict[str, Any]:
+    """Compare both kinds of witness for selected baseline rules on one fixed suite."""
+    old_id, old, _ = _index(policy, suite)
+    selected = _selection(rules, old)
+    new_id, new, _ = _index(candidate, suite)
+    removed = [key for key in selected if key not in new]
+    before_negative, before_positive = _missing_witnesses(old, selected)
+    after_negative, after_positive = _missing_witnesses(new, [key for key in selected if key in new])
+    lost_negative = sorted(set(after_negative) - set(before_negative))
+    lost_positive = sorted(set(after_positive) - set(before_positive))
+    return bounded_artifact({
+        "baseline": old_id, "candidate": new_id, "selected_rules": selected,
+        "baseline_ready": not before_negative and not before_positive,
+        "candidate_ready": not removed and not after_negative and not after_positive,
+        "removed_rules": removed,
+        "lost_isolated_negative": lost_negative, "lost_applicable_positive": lost_positive,
+        "retained_witnesses": not removed and not lost_negative and not lost_positive,
+    })
+
+
 def compare_witnesses(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
     """Compare which fixtures still independently exercise each shared rule after a revision."""
     old_id, old, _ = _index(policy, suite)
