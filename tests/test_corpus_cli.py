@@ -47,6 +47,28 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_witness_replacement_reports_ids_without_failing_the_gate(self):
+        def policy(mode):
+            return self.save(mode + ".json", {"schema_version": "1.2", "policy_id": "catalog", "rules": [
+                {"rule_id": "serial", "path": "serial", "kind": "required_field",
+                 "when": [{"path": "mode", "values": [mode]}]}]})
+
+        before, after = policy("old"), policy("new")
+        suite = self.save("replacement.json", {"suite_version": "1.0", "cases": [
+            {"case_id": "ok-old", "response": {"mode": "old", "serial": "SYNTHETIC"}, "expected_passed": True},
+            {"case_id": "ok-new", "response": {"mode": "new", "serial": 1}, "expected_passed": True},
+            {"case_id": "bad-old", "response": {"mode": "old"}, "expected_passed": False},
+            {"case_id": "bad-new", "response": {"mode": "new"}, "expected_passed": False}]})
+        for candidate in (before, after):
+            code, report = self.call("compare-witness-gates", before, candidate, suite, "-", "--strict-exit",
+                                     stdin='["serial"]')
+            self.assertEqual(code, 0)
+            self.assertTrue(report["candidate_ready"])
+            self.assertEqual(report["witness_changes"], {} if candidate == before else {"serial": {
+                "before": {"isolated_negative": "bad-old", "applicable_positive": "ok-old"},
+                "after": {"isolated_negative": "bad-new", "applicable_positive": "ok-new"}}})
+            self.assertNotIn("SYNTHETIC", json.dumps(report))
+
     def test_compare_partial_witness_repairs(self):
         names = ["serial", "lot"]
         selection = json.dumps(names)
@@ -71,6 +93,9 @@ class CorpusCliTests(unittest.TestCase):
             self.assertEqual(code, 1 if removed else 0)
             self.assertFalse(report["candidate_ready"])
             self.assertEqual(report["removed_rules"], ["lot"] if removed else [])
+            self.assertEqual(list(report["witness_changes"]), ["serial"])
+            self.assertEqual(report["witness_changes"]["serial"]["before"],
+                             {"isolated_negative": None, "applicable_positive": None})
             for kind in ("isolated_negative", "applicable_positive"):
                 self.assertEqual(report["gained_" + kind], ["serial"])
                 self.assertEqual(report["missing_" + kind], [] if removed else ["lot"])

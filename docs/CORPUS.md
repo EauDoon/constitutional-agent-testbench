@@ -266,4 +266,6 @@ Select rule IDs from the original policy. A narrower condition can preserve an i
 
 When repairing an incomplete suite, check `gained_isolated_negative` and `gained_applicable_positive` for rules that now have a witness on that side. The corresponding `missing_isolated_negative` and `missing_applicable_positive` lists show every remaining gap on selected rules still present in the candidate. A removed rule appears only in `removed_rules` among these changes.
 
+Inspect `witness_changes` when a revision stays ready but a different fixture now supplies the evidence. For each retained selection whose first witnesses changed, `before` and `after` give the same `isolated_negative` and `applicable_positive` case IDs as separate `witness-gate` calls. A missing side is `null`. The map omits unchanged pairs and removed rules. Replacing a witness alone keeps the comparison passing.
+
 Strict mode exits 1 for any of those losses. An existing gap on both sides can yield `retained_witnesses: true` and `candidate_ready: false`. To require complete coverage, also run `witness-gate` against the candidate. The original `compare-witnesses` command still compares isolated failure IDs across all rules.
