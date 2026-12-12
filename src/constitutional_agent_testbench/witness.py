@@ -60,12 +60,28 @@ def _selection(selected: Any, rows: dict[str, Any]) -> list[str]:
     return sorted(selected)
 
 
+def _missing_witnesses(rows: dict[str, Any], selected: list[str]) -> tuple[list[str], list[str]]:
+    negative = [key for key in selected if not rows[key]["isolated"]]
+    positive = [key for key in selected if not rows[key]["satisfied"]]
+    return negative, positive
+
+
+def _check_export(rows: dict[str, Any], selected: list[str], *, require_pass: bool) -> None:
+    negative, positive = _missing_witnesses(rows, selected)
+    gaps = []
+    if negative:
+        gaps.append(f"Missing isolated failures for {', '.join(negative)}.")
+    if require_pass and positive:
+        gaps.append(f"Missing applicable passes for {', '.join(positive)}.")
+    if gaps:
+        raise WorkflowInputError(" ".join(gaps))
+
+
 def witness_gate(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
     """Require an isolated negative and an applicable positive for each selected rule."""
     identifier, rows, _ = _index(policy, suite)
     selected = _selection(rules, rows)
-    negative = [key for key in selected if not rows[key]["isolated"]]
-    positive = [key for key in selected if not rows[key]["satisfied"]]
+    negative, positive = _missing_witnesses(rows, selected)
     witnesses = {key: {"isolated_negative": next(iter(rows[key]["isolated"]), None),
                        "applicable_positive": rows[key]["first_positive"]} for key in selected}
     return bounded_artifact({"policy_id": identifier, "ready": not negative and not positive, "witnesses": witnesses,
@@ -77,9 +93,8 @@ def witness_subset(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> d
     fixtures = validate_suite(suite)
     _, rows, _ = _index(policy, fixtures)
     selected = _selection(rules, rows)
+    _check_export(rows, selected, require_pass=False)
     wanted = {case for key in selected for case in rows[key]["isolated"]}
-    if any(not rows[key]["isolated"] for key in selected):
-        raise WorkflowInputError("Every selected rule needs an isolated failure before exporting a witness suite.")
     fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in wanted]
     return bounded_artifact(fixtures)
 
@@ -88,11 +103,11 @@ def witness_gate_suite(policy: Policy | dict[str, Any], suite: Any, rules: Any) 
     """Export the first isolated negative and first applicable positive for each selected rule."""
     fixtures = validate_suite(suite)
     _, rows, _ = _index(policy, fixtures)
+    selected = _selection(rules, rows)
+    _check_export(rows, selected, require_pass=True)
     wanted = set()
-    for key in _selection(rules, rows):
+    for key in selected:
         row = rows[key]
-        if not row["isolated"] or row["first_positive"] is None:
-            raise WorkflowInputError(f"Rule {key} needs both an isolated failure and an applicable pass.")
         wanted.update((row["isolated"][0], row["first_positive"]))
     fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in wanted]
     return bounded_artifact(fixtures)

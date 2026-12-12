@@ -252,6 +252,6 @@ constitutional-agent-testbench witness-gate-suite policy.json suite.json rules.j
 constitutional-agent-testbench witness-gate policy.json handoff.json rules.json --strict-exit
 ```
 
-The export keeps the first isolated failure and first applicable pass for each rule, counts a shared case once, and preserves source order and assertions. A skipped conditional rule cannot supply its positive case. An incomplete selection exits with an input error before writing the handoff.
+The export keeps the first isolated failure and first applicable pass for each rule, counts a shared case once, and preserves source order and assertions. A skipped conditional rule cannot supply its positive case. If evidence is incomplete, the export exits 2 and leaves any existing handoff untouched. The error lists all selected rules missing an isolated failure and all those missing an applicable pass. A rule missing both appears in both lists. The negative-only `witness-subset` export reports only missing isolated failures.
 
 The gate report maps each selected rule to the IDs of its first isolated negative and applicable positive under `witnesses`. A missing side is `null`. These IDs identify the cases to inspect in the exported suite.
