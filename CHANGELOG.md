@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Use `compare-witness-gates --require-ready` to require a complete candidate even when the baseline already lacks evidence.
+
 - Export a compact suite for `compare-witness-gates` with `witness-comparison-suite`. It includes the fixtures needed by either policy.
 
 - Witness gate comparisons show the previous and current fixture IDs when the first witness changes, even if both policies remain ready.

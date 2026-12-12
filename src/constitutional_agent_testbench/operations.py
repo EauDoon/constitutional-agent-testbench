@@ -225,6 +225,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "compare-witness-gates":
+            parser.add_argument("--require-ready", action="store_true",
+                                help="return 1 unless the candidate has both witnesses for every selected rule")
         if name == "handoff-audit":
             parser.add_argument("--item", nargs=3, metavar=("PROFILE", "COMPONENT", "PATH"), action="append", default=[],
                                 help="explicitly named native component file, repeat for each file received")
