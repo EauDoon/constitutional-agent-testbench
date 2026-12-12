@@ -11,6 +11,10 @@ original wording.
 
 ## [Unreleased]
 
+### Fixed
+
+- Incomplete witness exports now identify every affected rule and specify which kind of fixture is missing.
+
 ### Added
 
 - Witness gate reports name the selected rules and the fixture on each side of their gate.
