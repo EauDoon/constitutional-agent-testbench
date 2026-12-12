@@ -258,6 +258,16 @@ The gate report maps each selected rule to the IDs of its first isolated negativ
 
 ## Check a policy revision against the same handoff
 
+A suite exported for one policy can omit the fixtures that support its replacement. To reproduce the full comparison on another machine, start with the original suite and export both revisions together.
+
+```sh
+constitutional-agent-testbench witness-comparison-suite policy.json candidate.json suite.json rules.json --output handoff.json
+```
+
+Send the resulting suite with both policies and the same rule selection. It keeps the first isolated failure and applicable pass available under either policy, in source order, with shared cases included once. The fixtures include their original responses and assertions. Missing witnesses and removed rules remain visible when the recipient runs the comparison. If neither revision has any selected evidence, export exits 2 and preserves the previous output. Use the original suite for that comparison.
+
+Run the following command on the recipient.
+
 ```sh
 constitutional-agent-testbench compare-witness-gates policy.json candidate.json handoff.json rules.json --strict-exit
 ```
