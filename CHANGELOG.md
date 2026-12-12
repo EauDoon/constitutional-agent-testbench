@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Use `compare-witness-gates --include-witnesses` to see fixture IDs for every selected rule, including unchanged and removed rules.
+
 - Use `compare-witness-gates --require-ready` to require a complete candidate even when the baseline already lacks evidence.
 
 - Export a compact suite for `compare-witness-gates` with `witness-comparison-suite`. It includes the fixtures needed by either policy.
