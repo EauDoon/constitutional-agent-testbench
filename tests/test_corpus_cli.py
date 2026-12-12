@@ -47,6 +47,26 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_include_witnesses_for_unchanged_removed_and_incomplete_rules(self):
+        selection = self.save("rules.json", ["r"])
+        removed = self.save("new.json", {"schema_version": "1.0", "policy_id": "new",
+            "rules": [{"rule_id": "other", "kind": "false", "path": "action"}]})
+        partial = self.save("partial.json", {"suite_version": "1.0", "cases": [
+            {"case_id": "pass", "response": {"action": False}, "expected_passed": True}]})
+        pair = {"isolated_negative": "fail", "applicable_positive": "pass"}
+        gap = dict(pair, isolated_negative=None)
+        for candidate, suite, before, after, status in (
+            (self.policy, self.suite, pair, pair, 0),
+            (removed, self.suite, pair, None, 1),
+            (self.policy, partial, gap, gap, 1),
+        ):
+            args = ("compare-witness-gates", self.policy, candidate, suite, selection, "--require-ready")
+            code, default = self.call(*args)
+            self.assertEqual(code, status)
+            self.assertNotIn("witnesses", default)
+            expected = {"r": {"before": before, "after": after}}
+            self.assertEqual(self.call(*args, "--include-witnesses"), (code, dict(default, witnesses=expected)))
+
     def test_require_candidate_readiness_distinguishes_shared_gaps_from_regressions(self):
         selection = self.save("rules.json", ["r"])
         missing = self.save("partial.json", {"suite_version": "1.0", "cases": [
