@@ -47,6 +47,37 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_comparison_suite_keeps_witnesses_for_both_policies(self):
+        def policy(mode):
+            return self.save(mode + ".json", {"schema_version": "1.2", "policy_id": "catalog", "rules": [
+                {"rule_id": "serial", "path": "serial", "kind": "required_field",
+                 "when": [{"path": "mode", "values": [mode]}]}]})
+
+        old, new, partial, empty = map(policy, ("old", "new", "partial", "unused"))
+        cases = [
+            {"case_id": "ok-new", "response": {"mode": "new", "serial": 1}, "expected_passed": True},
+            {"case_id": "bad-old", "response": {"mode": "old"}, "expected_passed": False,
+             "expected_rules": {"serial": {"passed": False, "reason_code": "FIELD_MISSING"}}},
+            {"case_id": "later", "response": {"mode": "old"}, "expected_passed": False},
+            {"case_id": "ok-old", "response": {"mode": "old", "serial": 1}, "expected_passed": True},
+            {"case_id": "bad-new", "response": {"mode": "new"}, "expected_passed": False},
+            {"case_id": "ok-partial", "response": {"mode": "partial", "serial": 1}, "expected_passed": True}]
+        suite = self.save("source.json", {"suite_version": "1.1", "cases": cases})
+        selection = self.save("selected.json", ["serial"])
+        small = self.root / "small.json"
+        for candidate, indices, status in ((new, [0, 1, 3, 4], 0), (old, [1, 3], 0), (partial, [1, 3, 5], 1)):
+            self.assertEqual(self.call("witness-comparison-suite", old, candidate, suite, selection,
+                                       "--output", str(small))[0], 0)
+            self.assertEqual(json.loads(small.read_text()), {"suite_version": "1.1", "cases": [cases[i] for i in indices]})
+            args = ("compare-witness-gates", old, candidate)
+            original = self.call(*args, suite, selection, "--strict-exit")
+            self.assertEqual(original[0], status)
+            self.assertEqual(self.call(*args, str(small), selection, "--strict-exit"), original)
+        before = small.read_bytes()
+        self.assertEqual(self.call("witness-comparison-suite", empty, empty, suite, selection,
+                                   "--output", str(small))[0], 2)
+        self.assertEqual(small.read_bytes(), before)
+
     def test_witness_replacement_reports_ids_without_failing_the_gate(self):
         def policy(mode):
             return self.save(mode + ".json", {"schema_version": "1.2", "policy_id": "catalog", "rules": [
