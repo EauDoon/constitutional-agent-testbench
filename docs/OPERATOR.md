@@ -276,6 +276,7 @@ With `--strict-exit`, exit 1 means:
 | `migration-expectations` | At least one case newly mismatches its expectations under the candidate policy. |
 | `check-suite` | Any of the lint, consistency, assertion or regression preflight checks failed. |
 | `witness-gate` | At least one selected rule lacks an isolated failure or an applicable pass. |
+| `compare-witness-gates` | A selected baseline rule was removed or lost its last isolated failure or applicable pass. Existing gaps alone do not fail this comparison. |
 | `compare-witnesses` | A rule was removed or a retained rule lost its last isolated witness. |
 | `authorize` | The signed decision is a deny: the action failed at least one rule. The decision is still written. |
 | `verify-authorization` | The key is not a trusted authorizer, the signature or `decision_id` is invalid, or a requested action binding, validity window or recomputed evaluation did not match. |

@@ -17,6 +17,7 @@ original wording.
 
 ### Added
 
+- Compare both sides of selected witness gates across a policy change. The report separates regressions from gaps that already existed.
 - Witness gate reports name the selected rules and the fixture on each side of their gate.
 
 - Export a compact, replayable suite containing an applicable pass and an isolated failure for every selected rule.
