@@ -47,6 +47,34 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_compare_partial_witness_repairs(self):
+        names = ["serial", "lot"]
+        selection = json.dumps(names)
+
+        def policy(enabled):
+            return {"schema_version": "1.2", "policy_id": "catalog", "rules": [
+                {"rule_id": name, "path": name, "kind": "required_field",
+                 "when": [{"path": "mode", "values": [name if name == enabled else "unused"]}]}
+                for name in names]}
+
+        base = self.save("base.json", policy(None))
+        suite = self.save("cases.json", {"suite_version": "1.1", "cases": [
+            {"case_id": "good", "response": {"mode": "serial", "serial": 1}, "expected_passed": True},
+            {"case_id": "bad", "response": {"mode": "serial"}, "expected_passed": False}]})
+        for removed in (False, True):
+            partial = policy("serial")
+            if removed:
+                partial["rules"].pop()
+            candidate = self.save("candidate.json", partial)
+            code, report = self.call("compare-witness-gates", base, candidate, suite, "-", "--strict-exit",
+                                     stdin=selection)
+            self.assertEqual(code, 1 if removed else 0)
+            self.assertFalse(report["candidate_ready"])
+            self.assertEqual(report["removed_rules"], ["lot"] if removed else [])
+            for kind in ("isolated_negative", "applicable_positive"):
+                self.assertEqual(report["gained_" + kind], ["serial"])
+                self.assertEqual(report["missing_" + kind], [] if removed else ["lot"])
+
     def test_compare_selected_witness_gates_tracks_both_sides_and_removals(self):
         rule = {"rule_id": "serial", "kind": "required_field", "path": "serial"}
         policy = {"policy_id": "catalog", "schema_version": "1.2", "rules": [rule]}
@@ -80,6 +108,8 @@ class CorpusCliTests(unittest.TestCase):
                 self.assertEqual(report["lost_isolated_negative"], negative)
                 self.assertEqual(report["lost_applicable_positive"], positive)
                 self.assertEqual(report["removed_rules"], removed)
+                self.assertEqual(report["gained_applicable_positive"], ["serial"] if new == base else [])
+                self.assertEqual(report["gained_isolated_negative"], [])
                 self.assertNotIn("SYNTHETIC", json.dumps(report))
         replacement = json.loads(Path(suite).read_text(encoding="utf-8"))
         replacement["cases"].append({"case_id": "also-good", "response": {"serial": "SYNTHETIC", "mode": "active"},

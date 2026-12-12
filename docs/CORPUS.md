@@ -264,4 +264,6 @@ constitutional-agent-testbench compare-witness-gates policy.json candidate.json 
 
 Select rule IDs from the original policy. A narrower condition can preserve an isolated failure while making the only passing fixture inapplicable. The comparison lists such rules in `lost_applicable_positive`. It lists rules that lost their last isolated failure in `lost_isolated_negative` and removed selections in `removed_rules`. A replacement fixture counts if it supplies the same kind of evidence. Matching uses rule IDs.
 
+When repairing an incomplete suite, check `gained_isolated_negative` and `gained_applicable_positive` for rules that now have a witness on that side. The corresponding `missing_isolated_negative` and `missing_applicable_positive` lists show every remaining gap on selected rules still present in the candidate. A removed rule appears only in `removed_rules` among these changes.
+
 Strict mode exits 1 for any of those losses. An existing gap on both sides can yield `retained_witnesses: true` and `candidate_ready: false`. To require complete coverage, also run `witness-gate` against the candidate. The original `compare-witnesses` command still compares isolated failure IDs across all rules.
