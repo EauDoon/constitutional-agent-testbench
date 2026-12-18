@@ -77,6 +77,45 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(migration["regressions"], ["case-003"])
 
+    def test_assertion_swap_inside_an_existing_failure(self):
+        def two_rules(value):
+            return {**policy(), "rules": [{"rule_id": key, "kind": "equals", "path": key, "value": value}
+                                          for key in ("x", "y")]}
+        left = self.save("left.json", two_rules(1))
+        right = self.save("right.json", two_rules(2))
+        case = {"case_id": "swap", "response": {"x": 1, "y": 2, "other": "private-marker"},
+                "expected_passed": False,
+                "expected_rules": {key: {"passed": True, "reason_code": "RULE_SATISFIED"} for key in ("x", "y")}}
+        source = self.save("cases.json", {"suite_version": "1.1", "cases": [case]})
+        args = ("migration-expectations", left, right, source)
+        code, default = self.call(*args, "--strict-exit")
+        self.assertEqual(code, 0)
+        self.assertNotIn("assertion_changes", default)
+        code, result = self.call(*args, "--strict-exit", "--by-assertion")
+        self.assertEqual(code, 1)
+        self.assertEqual(result["still_mismatched"], ["swap"])
+        self.assertEqual(result["assertion_changes"], [{"case_id": "swap", "new_mismatches": ["x"],
+                         "resolved_mismatches": ["y"], "verdict_change": None}])
+        self.assertNotIn("private-marker", json.dumps(result))
+        self.assertEqual(self.call(*args, "--by-assertion")[0], 0)
+        self.assertEqual(self.call("migration-expectations", left, left, source,
+                                   "--by-assertion", "--strict-exit")[0], 0)
+
+    def test_assertion_mode_includes_verdict_only_regressions_and_recoveries(self):
+        current = policy()
+        current["rules"][0].update(kind="equals", value=True)
+        candidate = self.save("changed.json", current)
+        code, result = self.call("migration-expectations", self.policy, candidate, self.suite,
+                                 "--by-assertion", "--strict-exit")
+        self.assertEqual(code, 1)
+        self.assertEqual([(row["case_id"], row["verdict_change"]) for row in result["assertion_changes"]],
+                         [("pass", "regression"), ("wrong", "regression")])
+        code, result = self.call("migration-expectations", candidate, self.policy, self.suite,
+                                 "--by-assertion", "--strict-exit")
+        self.assertEqual(code, 0)
+        self.assertTrue(result["no_new_mismatches"])
+        self.assertEqual(result["assertion_changes"][0]["verdict_change"], "recovery")
+
     def test_all_new_inputs_are_protected_before_loading(self):
         calls = [
             ("validate-suite", self.suite),
