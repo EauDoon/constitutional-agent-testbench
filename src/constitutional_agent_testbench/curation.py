@@ -110,17 +110,22 @@ def select_outcomes(policy: Policy | dict[str, Any], suite: Any, selection: Any)
     return bounded_artifact(fixtures)
 
 
-def deduplicate_suite(suite: Any) -> dict[str, Any]:
-    """Keep the first case for each identical response and expectation payload."""
+def deduplicate_suite(suite: Any, *, combine_assertions: bool = False) -> dict[str, Any]:
+    """Keep first IDs for exact duplicates or explicitly combine compatible rule assertions."""
     from .common import canonical_json
+    from .inspection import inspect_suite
     fixtures = validate_suite(suite)
-    seen, retained = set(), []
+    if combine_assertions and not inspect_suite(fixtures)["consistent_expectations"]:
+        raise WorkflowInputError("Cannot combine contradictory expectations. Review inspect-suite first.")
+    retained: dict[str, dict[str, Any]] = {}
     for case in fixtures["cases"]:
-        identity = canonical_json({key: value for key, value in case.items() if key != "case_id"})
-        if identity not in seen:
-            retained.append(case)
-            seen.add(identity)
-    fixtures["cases"] = retained
+        payload = case["response"] if combine_assertions else {k: v for k, v in case.items() if k != "case_id"}
+        identity = canonical_json(payload)
+        if identity not in retained:
+            retained[identity] = case
+        elif combine_assertions and case.get("expected_rules"):
+            retained[identity].setdefault("expected_rules", {}).update(case["expected_rules"])
+    fixtures["cases"] = list(retained.values())
     return bounded_artifact(fixtures)
 
 

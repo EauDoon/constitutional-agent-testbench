@@ -157,13 +157,21 @@ responses. An empty cohort returns exit 2 and produces no file, because empty
 suites cannot provide a regression gate.
 
 
-## Remove exact duplicate fixtures
+## Remove duplicate fixtures
 
 `deduplicate-suite suite.json --output unique.json` retains the first case for
 each identical response plus expectation payload. Different verdict assertions,
 partial rule assertions, and JSON booleans versus numbers are preserved. This
 never resolves contradictory fixtures automatically. Use `diff-suites` to review
 which case IDs were removed and `inspect-suite` to check remaining conflicts.
+
+When reviewers assert different rules for the same response, run
+`deduplicate-suite suite.json --combine-assertions --output combined.json`.
+The first ID for each identical response keeps all compatible assertions.
+Any conflicting verdict, incompatible assertion or expected pass with a
+failed rule stops the export. Use `inspect-suite` to locate the cases.
+This checks agreement among authors. Replay the combined suite against
+the policy to verify its behavior. Keep the original if reports need every ID.
 
 
 ## Audit assertion intent before evaluation
