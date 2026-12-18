@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Keep independent failures when shrinking a regression suite with `reduce-suite --preserve-witnesses`.
+
 - Catch new rule or verdict mismatches inside already failing cases with `migration-expectations --by-assertion --strict-exit`.
 
 - Use `compare-witness-gates --include-witnesses` to see fixture IDs for every selected rule, including unchanged and removed rules.

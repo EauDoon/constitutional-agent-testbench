@@ -54,6 +54,13 @@ plus every mismatching case. Ties use source order; output retains source order.
 It supports up to 256 rules. It is not guaranteed to find the smallest corpus,
 preserve case frequencies, or cover unseen inputs.
 
+Use `reduce-suite policy.json suite.json --preserve-witnesses --output compact.json`
+to keep an isolated negative wherever the original suite has one. Without
+the flag, a shared failure can cover both rules and replace their individual
+negative tests. Both modes keep applicable passes separate from guard skips.
+Run `witness-gate` on the result to check for gaps already present in the source.
+The selected witness IDs may change.
+
 ## Replay and data boundaries
 
 Suite receipts bind canonical policy, complete fixtures, case order, assertions,
