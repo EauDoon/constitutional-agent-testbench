@@ -47,6 +47,33 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_reduction_preserves_isolation_without_retaining_every_case(self):
+        policy = self.save("pair.json", {"schema_version": "1.0", "policy_id": "pair",
+            "rules": [{"rule_id": key, "kind": "false", "path": key} for key in ("x", "y")]})
+        rows = [("pass", False, False), ("both", True, True), ("first", True, False),
+                ("second", False, True), ("repeat", True, False)]
+        cases = [{"case_id": name, "response": {"x": x, "y": y}, "expected_passed": not (x or y)}
+                 for name, x, y in rows]
+        source = self.save("pair-suite.json", {"suite_version": "1.0", "cases": cases})
+        selection = self.save("selection.json", ["x", "y"])
+        target = str(self.root / "reduced.json")
+        reduce = ("reduce-suite", policy, source, "--output", target)
+        gate = ("witness-gate", policy, target, selection, "--strict-exit")
+        self.assertEqual(self.call(*reduce)[0], 0)
+        self.assertEqual(self.call(*gate)[1]["missing_isolated_negative"], ["x", "y"])
+        self.assertEqual(self.call(*reduce, "--preserve-witnesses")[0], 0)
+        self.assertEqual(self.call(*gate)[0], 0)
+        kept = json.loads(Path(target).read_text())["cases"]
+        self.assertEqual(kept, [cases[0], cases[2], cases[3]])
+        self.assertEqual(self.call("run-suite", policy, target, "--strict-exit")[0], 0)
+
+        # A missing witness stays missing. A mismatching duplicate must still survive.
+        cases[-1]["expected_passed"] = True
+        partial = self.save("partial.json", {"suite_version": "1.0", "cases": cases[:3] + cases[-1:]})
+        self.assertEqual(self.call("reduce-suite", policy, partial, "--preserve-witnesses", "--output", target)[0], 0)
+        self.assertEqual(self.call(*gate)[1]["missing_isolated_negative"], ["y"])
+        self.assertIn(cases[-1], json.loads(Path(target).read_text())["cases"])
+
     def test_include_witnesses_for_unchanged_removed_and_incomplete_rules(self):
         selection = self.save("rules.json", ["r"])
         removed = self.save("new.json", {"schema_version": "1.0", "policy_id": "new",
