@@ -225,6 +225,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "triage-suite":
+            parser.add_argument("--explain-assertions", action="store_true",
+                                help="pair each mismatched assertion with its observed result or null for absent rules")
         if name == "reduce-suite":
             parser.add_argument("--preserve-witnesses", action="store_true",
                                 help="also retain an isolated failure for each rule that has one")
@@ -259,6 +262,8 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "triage-suite":
+        return function(*inputs, explain_assertions=arguments.explain_assertions)
     if arguments.command == "reduce-suite":
         return function(*inputs, preserve_witnesses=arguments.preserve_witnesses)
     if arguments.command == "migration-expectations":
