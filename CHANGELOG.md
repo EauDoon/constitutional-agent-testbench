@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- `triage-suite --explain-assertions` pairs wrong rule expectations with observed results, including unexpected passes and missing rules.
+
 - Keep independent failures when shrinking a regression suite with `reduce-suite --preserve-witnesses`.
 
 - Catch new rule or verdict mismatches inside already failing cases with `migration-expectations --by-assertion --strict-exit`.

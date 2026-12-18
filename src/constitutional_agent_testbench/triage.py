@@ -6,12 +6,13 @@ from .suite import evaluate_suite
 from .workflow import bounded_artifact
 
 
-def triage_suite(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
+def triage_suite(policy: Policy | dict[str, Any], suite: Any, *,
+                 explain_assertions: bool = False) -> dict[str, Any]:
     """Group observed rule failures only among cases that violated their assertions."""
     report = evaluate_suite(policy, suite)
     mismatches: list[dict[str, Any]] = []
     groups: dict[tuple[str, str, str], list[str]] = {}
-    for case in report["cases"]:
+    for index, case in enumerate(report["cases"]):
         if case["matches_expectation"]:
             continue
         failed = [row for row in case["evaluation"]["rule_results"] if not row["passed"]]
@@ -19,6 +20,14 @@ def triage_suite(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
             "actual_passed": case["evaluation"]["passed"],
             "failed_rule_ids": [row["rule_id"] for row in failed],
             "rule_assertion_mismatches": case.get("rule_assertion_mismatches", [])})
+        if explain_assertions:
+            expected = suite["cases"][index].get("expected_rules", {})
+            actual = {row["rule_id"]: {"passed": row["passed"], "reason_code": row["reason_code"]}
+                      for row in case["evaluation"]["rule_results"]}
+            mismatches[-1]["assertion_details"] = [
+                {"rule_id": key, "expected": dict(expected[key]), "actual": actual.get(key)}
+                for key in mismatches[-1]["rule_assertion_mismatches"]
+            ]
         for row in failed:
             groups.setdefault((row["rule_id"], row["path"], row["reason_code"]), []).append(case["case_id"])
     return bounded_artifact({"policy_id": report["policy_id"], "case_count": report["case_count"],

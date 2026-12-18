@@ -48,7 +48,13 @@ the strict gate. This check needs no policy. Boolean and numeric values stay dis
 Neither inspection report copies constraint or response values.
 
 `triage-suite` lists only expectation mismatches, including unexpected passes,
-and groups actual failures by rule, path and reason. `reduce-suite` greedily
+and groups actual failures by rule, path and reason. Add `--explain-assertions`
+to see each mismatched rule in `assertion_details`. Compare `expected` and
+`actual` by pass flag and reason code. A null `actual` means the rule is
+absent from the policy. A verdict-only mismatch has an empty list.
+Response and constraint values stay out of the report.
+
+`reduce-suite` greedily
 retains every observed rule/outcome/reason, explicit rule assertion, and verdict/expectation category,
 plus every mismatching case. Ties use source order; output retains source order.
 It supports up to 256 rules. It is not guaranteed to find the smallest corpus,
