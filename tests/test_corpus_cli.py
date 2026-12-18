@@ -47,6 +47,25 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_triage_distinguishes_absent_rules_from_unexpected_passes(self):
+        missing = {"passed": False, "reason_code": "FIELD_MISSING"}
+        passed = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        suite = self.save("diagnosis.json", {"suite_version": "1.1", "cases": [
+            {"case_id": "unexpected", "response": {"action": False, "note": "sample-value"},
+             "expected_passed": False, "expected_rules": {"retired": missing, "r": missing}},
+            {"case_id": "wrong-reason", "response": {}, "expected_passed": False, "expected_rules": {"r": passed}},
+            {"case_id": "verdict", "response": {}, "expected_passed": True, "expected_rules": {"r": missing}}]})
+        command = ("triage-suite", self.policy, suite, "--strict-exit")
+        code, report = self.call(*command, "--explain-assertions")
+        self.assertEqual(code, 1)
+        self.assertNotIn("sample-value", json.dumps(report))
+        self.assertEqual([item.pop("assertion_details") for item in report["mismatches"]], [
+            [{"rule_id": "r", "expected": missing, "actual": passed},
+             {"rule_id": "retired", "expected": missing, "actual": None}],
+            [{"rule_id": "r", "expected": passed, "actual": missing}], []])
+        self.assertEqual(self.call(*command), (code, report))
+        self.assertEqual(self.call("triage-suite", self.policy, self.suite, "--explain-assertions", "--strict-exit")[0], 0)
+
     def test_reduction_preserves_isolation_without_retaining_every_case(self):
         policy = self.save("pair.json", {"schema_version": "1.0", "policy_id": "pair",
             "rules": [{"rule_id": key, "kind": "false", "path": key} for key in ("x", "y")]})
