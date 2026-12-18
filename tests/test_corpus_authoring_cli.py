@@ -48,6 +48,27 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         code, result = inspect()
         self.assertEqual((code, result["contradictory_case_ids"], result["consistent_expectations"]), (0, [], True))
 
+    def test_combine_assertions_preserves_order_types_and_previous_export_on_conflict(self):
+        passed = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        missing = {"passed": False, "reason_code": "FIELD_MISSING"}
+        first = {"case_id": "one", "response": {"a": False}, "expected_passed": False}
+        numeric = {**first, "case_id": "two", "response": {"a": 0}}
+        left = {**first, "case_id": "left", "expected_rules": {"a": passed}}
+        right = {**first, "case_id": "right", "expected_rules": {"b": missing}}
+        rows = [first, numeric, left, right, {**left, "case_id": "same"}]
+        target = self.root / "combined.json"
+        def combine(cases):
+            source = json.dumps({"suite_version": "1.1", "cases": cases})
+            return self.call("deduplicate-suite", "-", "--combine-assertions", "--output", str(target), stdin=source)
+        self.assertEqual(combine(rows)[0], 0)
+        result = target.read_bytes()
+        self.assertEqual(json.loads(result)["cases"], [
+            {**first, "expected_rules": {"a": passed, "b": missing}}, numeric])
+        for conflict in ({"expected_passed": True}, {"expected_rules": {"a": missing}},
+                         {"response": {}, "expected_passed": True, "expected_rules": {"a": missing}}):
+            self.assertEqual(combine(rows + [{**first, **conflict, "case_id": "bad"}])[0], 2)
+            self.assertEqual(target.read_bytes(), result)
+
     def test_import_capture_preflight_shard_and_replay(self):
         responses = self.save("responses.json", [{"action": False}, {}, {"action": True}])
         imported = str(self.root / "imported.json")
