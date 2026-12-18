@@ -225,6 +225,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "migration-expectations":
+            parser.add_argument("--by-assertion", action="store_true",
+                                help="show verdict and rule assertion changes even within mismatched cases")
         if name == "compare-witness-gates":
             parser.add_argument("--include-witnesses", action="store_true",
                                 help="include first witness case IDs for every selected rule in both revisions")
@@ -240,16 +243,21 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--profile", required=True, help="profile name from the accepted plan")
             parser.add_argument("--component", required=True, choices=profiles.COMPONENTS, help="native artifact to export")
         if strict_field:
+            condition = f"return 1 unless the result's {strict_field} is true"
+            if name == "migration-expectations":
+                condition = "return 1 for new failing cases or, with --by-assertion, any new mismatch"
             parser.add_argument(
                 "--strict-exit",
                 action="store_true",
-                help=f"return 1 unless the result's {strict_field} is true",
+                help=condition,
             )
 
 
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "migration-expectations":
+        return function(*inputs, by_assertion=arguments.by_assertion)
     if arguments.command == "compare-witness-gates":
         return function(*inputs, include_witnesses=arguments.include_witnesses)
     if arguments.command in ("handoff-locate", "handoff-recover"):

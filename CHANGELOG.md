@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Catch new rule or verdict mismatches inside already failing cases with `migration-expectations --by-assertion --strict-exit`.
+
 - Use `compare-witness-gates --include-witnesses` to see fixture IDs for every selected rule, including unchanged and removed rules.
 
 - Use `compare-witness-gates --require-ready` to require a complete candidate even when the baseline already lacks evidence.
