@@ -32,7 +32,7 @@ def select_suite(suite: Any, selection: Any) -> dict[str, Any]:
     return bounded_artifact(fixtures)
 
 
-def reduce_suite(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
+def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnesses: bool = False) -> dict[str, Any]:
     """Greedily retain observed rule/reason coverage and every mismatching fixture."""
     current = validate_policy(policy)
     fixtures = validate_suite(suite)
@@ -42,6 +42,11 @@ def reduce_suite(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
     for index, case in enumerate(report["cases"]):
         signature = {(row["rule_id"], row["passed"], row["reason_code"])
                      for row in case["evaluation"]["rule_results"]}
+        if preserve_witnesses:
+            # Applicable passes already have a distinct reason from guard skips.
+            failures = [row["rule_id"] for row in case["evaluation"]["rule_results"] if not row["passed"]]
+            if len(failures) == 1:
+                signature.add(("isolated", failures[0]))
         # Keep observed verdict/expectation categories as well as rule evidence.
         signature.add(("verdict", case["evaluation"]["passed"], case["expected_passed"]))
         for identifier, assertion in fixtures["cases"][index].get("expected_rules", {}).items():
