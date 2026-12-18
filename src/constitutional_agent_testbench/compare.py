@@ -63,18 +63,33 @@ def compare_policies(before: Policy | dict[str, Any], after: Policy | dict[str, 
 
 
 def migration_expectations(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
-                           suite: Any) -> dict[str, Any]:
+                           suite: Any, *, by_assertion: bool = False) -> dict[str, Any]:
     """Identify expectation regressions even when the overall verdict stays fixed."""
     from .workflow import bounded_artifact
     fixtures = validate_suite(suite)
     before, after = evaluate_suite(policy, fixtures), evaluate_suite(candidate, fixtures)
+    changes = []
     groups: dict[str, list[str]] = {"regressions": [], "recoveries": [], "still_mismatched": [], "still_matched": []}
     for left, right in zip(before["cases"], after["cases"], strict=True):
         matched = left["matches_expectation"], right["matches_expectation"]
         category = {(True, False): "regressions", (False, True): "recoveries",
                     (False, False): "still_mismatched", (True, True): "still_matched"}[matched]
         groups[category].append(left["case_id"])
-    return bounded_artifact({"before_policy_id": before["policy_id"], "after_policy_id": after["policy_id"],
+        if by_assertion:
+            old = set(left.get("rule_assertion_mismatches", ()))
+            new = set(right.get("rule_assertion_mismatches", ()))
+            verdict = None
+            if left["evaluation"]["passed"] != right["evaluation"]["passed"]:
+                verdict = "recovery" if right["evaluation"]["passed"] == right["expected_passed"] else "regression"
+            if old != new or verdict:
+                changes.append({"case_id": left["case_id"], "new_mismatches": sorted(new - old),
+                                "resolved_mismatches": sorted(old - new), "verdict_change": verdict})
+    result = {"before_policy_id": before["policy_id"], "after_policy_id": after["policy_id"],
         **groups, "no_regressions": not groups["regressions"],
         "candidate_matches_expectations": after["matches_expectations"],
-        "comparison_scope": "supplied expectations only; no policy recommendation"})
+        "comparison_scope": "supplied expectations only; no policy recommendation"}
+    if by_assertion:
+        result["assertion_changes"] = changes
+        result["no_new_mismatches"] = not any(
+            row["new_mismatches"] or row["verdict_change"] == "regression" for row in changes)
+    return bounded_artifact(result)

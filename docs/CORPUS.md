@@ -174,6 +174,15 @@ Use `run-suite candidate.json suite.json --strict-exit` to require every candida
 expectation to pass, and `compare-policies` for definition and verdict details.
 
 
+Add `--by-assertion` when a case already fails multiple checks. The optional
+`assertion_changes` lists newly mismatched and recovered rule IDs and any
+overall verdict regression or recovery in suite order. With this flag,
+`--strict-exit` checks `no_new_mismatches`. It returns 1 even if one rule
+recovers while another breaks in the same case. An assertion that still
+mismatches under a different reason remains a mismatch. The original
+case groups and `no_regressions` keep their case-level meaning.
+
+
 ## Run a single local preflight
 
 `check-suite policy.json suite.json --strict-exit` combines conservative policy

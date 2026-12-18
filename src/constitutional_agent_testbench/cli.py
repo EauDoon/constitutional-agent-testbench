@@ -775,6 +775,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.command == "compare-witness-gates" and arguments.require_ready and not result["candidate_ready"]:
         return 1
     if getattr(arguments, "strict_exit", False):
+        if arguments.command == "migration-expectations" and arguments.by_assertion:
+            return 0 if result["no_new_mismatches"] else 1
         if arguments.command in COMMANDS:
             return 0 if result[COMMANDS[arguments.command][2]] else 1
         if arguments.command == "run-suite":

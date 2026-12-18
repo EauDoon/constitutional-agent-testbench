@@ -273,7 +273,7 @@ With `--strict-exit`, exit 1 means:
 | `replay` | The bundle bindings are inconsistent or its fixture expectations did not match. |
 | `diff-suites` | The two corpora differ in any way, including case order alone. |
 | `audit-assertions` | At least one rule assertion is incompatible with the policy or the expected verdict. |
-| `migration-expectations` | At least one case newly mismatches its expectations under the candidate policy. |
+| `migration-expectations` | At least one case newly mismatches its expectations under the candidate policy. With `--by-assertion`, any newly mismatched verdict or asserted rule also fails. |
 | `check-suite` | Any of the lint, consistency, assertion or regression preflight checks failed. |
 | `witness-gate` | At least one selected rule lacks an isolated failure or an applicable pass. |
 | `compare-witness-gates` | A selected baseline rule was removed or lost its last isolated failure or applicable pass. Existing gaps alone do not fail this comparison. |
