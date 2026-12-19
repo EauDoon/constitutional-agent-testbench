@@ -96,6 +96,50 @@ class CliTests(unittest.TestCase):
             code = main(list(arguments))
         return code, json.loads(stdout.getvalue() or stderr.getvalue())
 
+    def test_relative_loss_distinguishes_existing_gaps_and_preserves_strict_gates(self):
+        base = ("suite-coverage", str(POLICY), str(self.suite))
+        earlier = str(EXAMPLES / "regression-suite.json")
+        code, report = self.run_cli(*base, "--baseline", earlier, "--fail-on-loss")
+        self.assertEqual(code, 1)
+        self.assertEqual(len(report["lost_reasons"]), 4)
+        self.assertEqual(report["gained_reasons"], [])
+        unchanged = (*base, "--baseline", str(self.suite), "--fail-on-loss")
+        self.assertEqual(self.run_cli(*unchanged)[0], 0)
+        self.assertEqual(self.run_cli(*unchanged, "--strict-reasons")[0], 1)
+        code, growth = self.run_cli("suite-coverage", str(POLICY), earlier, "--baseline", str(self.suite))
+        self.assertEqual(code, 0)
+        self.assertEqual(growth["gained_reasons"], report["lost_reasons"])
+        for flags in (("--fail-on-loss",), ("--restore-lost",), ("--baseline", earlier, "--baseline", earlier),
+                      ("--baseline", earlier, "--restore-lost", "--strict-exit")):
+            self.assertEqual(self.run_cli(*base, *flags)[0], 2)
+
+    def test_restored_suite_runs_and_keeps_current_ids_and_order(self):
+        base = ("suite-coverage", str(POLICY), str(self.suite))
+        args = (*base, "--baseline", str(EXAMPLES / "regression-suite.json"), "--restore-lost")
+        target = self.root / "restored.json"
+        self.assertEqual(self.run_cli(*args, "--output", str(target))[0], 0)
+        restored = load_json(target)
+        self.assertEqual(restored["cases"][:2], MISSING_ONLY["cases"])
+        self.assertEqual([case["case_id"] for case in restored["cases"]], ["pass", "empty", "failing"])
+        self.assertEqual(self.run_cli("run-suite", str(POLICY), str(target), "--strict-exit")[0], 0)
+        self.assertEqual(self.run_cli("suite-coverage", str(POLICY), str(target), "--strict-reasons")[0], 0)
+        self.assertEqual(self.run_cli(*base, "--baseline", str(self.suite), "--restore-lost"), (0, MISSING_ONLY))
+
+    def test_restoration_refuses_conflicts_or_stale_expectations_without_writing(self):
+        prior = self.root / "prior.json"
+        baseline = load_json(EXAMPLES / "regression-suite.json")
+        args = ("suite-coverage", str(POLICY), str(self.suite), "--baseline", str(prior), "--restore-lost")
+        for change in ({"case_id": "pass"}, {"expected_passed": True}):
+            cases = list(baseline["cases"])
+            cases[1] = {**cases[1], **change}
+            prior.write_text(json.dumps({**baseline, "cases": cases}), encoding="utf-8")
+            output = self.root / "unexpected.json"
+            self.assertEqual(self.run_cli(*args, "--output", str(output))[0], 2)
+            self.assertFalse(output.exists())
+        prior.write_text(json.dumps({**baseline, "suite_version": "1.1"}), encoding="utf-8")
+        self.assertEqual(self.run_cli(*args)[0], 2)
+        self.assertEqual(self.run_cli(*args, "--output", str(prior))[0], 2)
+
     def test_strict_reasons_catches_what_strict_exit_misses(self):
         base = ("suite-coverage", str(POLICY), str(self.suite))
         self.assertEqual(self.run_cli(*base, "--strict-exit")[0], 0)
