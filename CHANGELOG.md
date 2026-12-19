@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Retry overlapping imports with `merge-suites --skip-identical` or apply a reviewed subset with `--apply-expectations`.
+
 - Identify disputed verdicts and rules with `inspect-suite --explain-conflicts` and export the affected groups with `select-conflicts`.
 
 ### Fixed
