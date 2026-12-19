@@ -86,8 +86,10 @@ duplicates, or an empty selection. The result includes selected response values.
 Use this to reproduce a named case without editing the original fixture file.
 
 `merge-suites LEFT RIGHT` appends same-version suites in input order, returning a
-directly executable suite. Duplicate case IDs, even with identical contents, and
-combined size/case-limit violations fail closed. It never renames or drops cases.
+directly executable suite. Duplicate IDs fail by default. Use `--skip-identical`
+to retry exact overlaps or `--apply-expectations` to apply reviewed verdicts and
+named assertions to matching cases. See [merge modes](CORPUS.md#retry-an-import-or-apply-a-review).
+The combined size and case limits still apply.
 This output includes original responses, so export only to an intended destination.
 
 `inspect-suite SUITE --strict-exit` identifies repeated canonical responses and

@@ -95,6 +95,18 @@ class CurationTests(unittest.TestCase):
         with self.assertRaises(SuiteInputError):
             merge_suites(left, left)
 
+    def test_merge_modes_are_exclusive_and_own_nested_values(self):
+        left, right = suite(), suite()
+        with self.assertRaises(WorkflowInputError):
+            merge_suites(left, right, skip_identical=True, apply_expectations=True)
+        right["cases"][0]["expected_passed"] = False
+        updated = merge_suites(left, right, apply_expectations=True)
+        self.assertTrue(left["cases"][0]["expected_passed"])
+        self.assertFalse(updated["cases"][0]["expected_passed"])
+        updated["cases"][0]["response"].clear()
+        self.assertEqual(left, suite())
+        self.assertEqual(right["cases"][0]["response"], {"action": False})
+
     def test_merge_enforces_combined_case_limit(self):
         left = suite()
         left["cases"] = [{"case_id": str(i), "response": {}, "expected_passed": False} for i in range(256)]
