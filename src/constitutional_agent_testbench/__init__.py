@@ -23,7 +23,7 @@ from .probes import generate_rule_probes
 from .receipt import ReceiptInputError, create_receipt, verify_receipt
 from .inspection import inspect_policy, inspect_suite
 from .workflow import WorkflowInputError
-from .curation import merge_suites, select_suite, select_changes, reduce_suite
+from .curation import merge_suites, select_suite, select_changes, select_conflicts, reduce_suite
 from .triage import triage_suite
 from .corpus_receipt import create_suite_receipt, verify_suite_receipt
 from .replay import create_replay_bundle, replay_bundle
@@ -78,6 +78,7 @@ __all__ = [
     "merge_suites",
     "select_suite",
     "select_changes",
+    "select_conflicts",
     "select_regressions",
     "triage_suite",
     "reduce_suite",

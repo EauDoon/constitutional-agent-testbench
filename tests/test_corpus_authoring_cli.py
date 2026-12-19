@@ -48,6 +48,35 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         code, result = inspect()
         self.assertEqual((code, result["contradictory_case_ids"], result["consistent_expectations"]), (0, [], True))
 
+    def test_explain_and_export_conflicts_without_blame_for_unasserted_rules(self):
+        bad = {"passed": False, "reason_code": "FIELD_MISSING"}
+        other = {"passed": False, "reason_code": "VALUE_NOT_FALSE"}
+        first = {"case_id": "a", "response": {"tag": "hidden"}, "expected_passed": False}
+        cases = [{**first, "expected_rules": {"r": bad}},
+                 {**first, "case_id": "b", "response": {"tag": 0}},
+                 {**first, "case_id": "peer", "expected_rules": {"s": bad}},
+                 {**first, "case_id": "c", "expected_rules": {"r": other}},
+                 {**first, "case_id": "solo", "response": {"tag": False}, "expected_passed": True,
+                  "expected_rules": {"r": bad}}]
+        path = self.save("review.json", {"suite_version": "1.1", "cases": cases})
+        code, report = self.call("inspect-suite", path, "--explain-conflicts", "--strict-exit")
+        self.assertEqual(code, 1)
+        self.assertNotIn("hidden", json.dumps(report))
+        self.assertEqual(report.pop("conflicts"), [
+            {"kind": "rule", "rule_id": "r", "case_ids": ["a", "c"]},
+            {"kind": "impossible_pass", "rule_id": "r", "case_ids": ["solo"]}])
+        self.assertEqual(report, self.call("inspect-suite", path)[1])
+        target = self.root / "review-only.json"
+        self.assertEqual(self.call("select-conflicts", path, "--output", str(target))[0], 0)
+        previous = target.read_bytes()
+        self.assertEqual(json.loads(previous)["cases"], [cases[i] for i in (0, 2, 3, 4)])
+        self.assertEqual(self.call("select-conflicts", self.suite, "--output", str(target))[0], 2)
+        self.assertEqual(target.read_bytes(), previous)
+        legacy = {"suite_version": "1.0", "cases": [first, {**first, "case_id": "d", "expected_passed": True}]}
+        self.assertEqual(self.call("select-conflicts", "-", stdin=json.dumps(legacy)), (0, legacy))
+        self.assertEqual(self.call("inspect-suite", "-", "--explain-conflicts", stdin=json.dumps(legacy))[1]
+                         ["conflicts"], [{"kind": "verdict", "case_ids": ["a", "d"]}])
+
     def test_combine_assertions_preserves_order_types_and_previous_export_on_conflict(self):
         passed = {"passed": True, "reason_code": "RULE_SATISFIED"}
         missing = {"passed": False, "reason_code": "FIELD_MISSING"}
@@ -188,6 +217,7 @@ class CorpusAuthoringCliTests(unittest.TestCase):
     def test_all_new_inputs_are_protected_before_loading(self):
         calls = [
             ("validate-suite", self.suite),
+            ("select-conflicts", self.suite),
             ("capture-assertions", self.policy, self.suite),
             ("diff-suites", self.suite, self.suite),
             ("select-changes", self.suite, self.suite),
