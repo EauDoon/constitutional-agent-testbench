@@ -69,6 +69,27 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             self.assertEqual(combine(rows + [{**first, **conflict, "case_id": "bad"}])[0], 2)
             self.assertEqual(target.read_bytes(), result)
 
+    def test_select_changes_exports_replayable_edits_in_incoming_order(self):
+        passed, missing, wrong = suite()["cases"]
+        extra = {**wrong, "case_id": "new"}
+        assertion = {**passed, "expected_rules": {"r": {"passed": True, "reason_code": "RULE_SATISFIED"}}}
+        # JSON true and 1 compare equal in Python but represent different fixtures.
+        numeric = {**wrong, "response": {"action": 1}}
+        target = self.root / "updates.json"
+
+        def select(cases):
+            incoming = {"suite_version": "1.1", "cases": cases}
+            return self.call("select-changes", self.suite, "-", "--output", str(target), stdin=json.dumps(incoming))
+
+        self.assertEqual(select([numeric, missing, extra, assertion])[0], 0)
+        saved = target.read_bytes()
+        self.assertEqual(json.loads(saved), {"suite_version": "1.1", "cases": [numeric, extra, assertion]})
+        self.assertIs(type(json.loads(saved)["cases"][0]["response"]["action"]), int)
+        self.assertEqual(self.call("run-suite", self.policy, str(target), "--strict-exit")[0], 0)
+        for cases in ([passed, missing, wrong], [wrong, passed, missing], [missing], [extra, extra]):
+            self.assertEqual(select(cases)[0], 2)
+            self.assertEqual(target.read_bytes(), saved)
+
     def test_import_capture_preflight_shard_and_replay(self):
         responses = self.save("responses.json", [{"action": False}, {}, {"action": True}])
         imported = str(self.root / "imported.json")
@@ -142,6 +163,7 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             ("validate-suite", self.suite),
             ("capture-assertions", self.policy, self.suite),
             ("diff-suites", self.suite, self.suite),
+            ("select-changes", self.suite, self.suite),
             ("shard-suite", self.suite, "partition.json"),
             ("select-outcomes", self.policy, self.suite, "selection.json"),
             ("deduplicate-suite", self.suite),

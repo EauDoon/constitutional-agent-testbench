@@ -138,6 +138,20 @@ assertion values. JSON booleans and numbers remain distinct. Strict exit is 1
 for any difference, including order alone, and 0 only for identical corpora.
 
 
+To run only the additions and edits from that comparison, use the same two input files.
+
+```sh
+constitutional-agent-testbench select-changes before.json after.json --output changes.json &&
+  constitutional-agent-testbench run-suite policy.json changes.json --strict-exit
+```
+
+The export contains the full incoming fixtures, including response values and expectations,
+in their incoming order. It includes edits to rule assertions or verdicts even if the
+response stayed the same. Deletions, reordering and suite version changes alone produce
+no runnable cases. In that situation the first command exits 2 and preserves any prior
+export. Run the second command only after a successful export. Run the full suite
+when changing a policy because unedited cases may also behave differently.
+
 ## Split a corpus across local CI jobs
 
 `shard-suite suite.json partition.json --output shard.json` accepts
