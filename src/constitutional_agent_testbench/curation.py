@@ -32,6 +32,17 @@ def select_suite(suite: Any, selection: Any) -> dict[str, Any]:
     return bounded_artifact(fixtures)
 
 
+def select_changes(suite: Any, incoming: Any) -> dict[str, Any]:
+    """Export additions and edited fixtures in the incoming suite's order."""
+    from .inspection import diff_suites
+
+    changes = diff_suites(suite, incoming)
+    identifiers = changes["added"] + [row["case_id"] for row in changes["modified"]]
+    if not identifiers:
+        raise WorkflowInputError("No added or modified cases to export.")
+    return select_suite(incoming, identifiers)
+
+
 def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnesses: bool = False) -> dict[str, Any]:
     """Greedily retain observed rule/reason coverage and every mismatching fixture."""
     current = validate_policy(policy)
