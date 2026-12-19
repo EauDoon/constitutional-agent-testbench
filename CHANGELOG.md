@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Export new and edited fixtures for replay with `select-changes` or the Python `select_changes` function.
+
 - Combine compatible rule expectations from several authors with `deduplicate-suite --combine-assertions`.
 
 - `triage-suite --explain-assertions` pairs wrong rule expectations with observed results, including unexpected passes and missing rules.

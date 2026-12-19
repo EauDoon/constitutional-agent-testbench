@@ -10,7 +10,7 @@ from .witness import (
     witness_gate_suite, witness_map, witness_subset,
 )
 from .inspection import inspect_policy, inspect_suite
-from .curation import merge_suites, select_suite, reduce_suite
+from .curation import merge_suites, select_suite, select_changes, reduce_suite
 from .triage import triage_suite
 from .corpus_receipt import create_suite_receipt, verify_suite_receipt
 from .replay import create_replay_bundle, replay_bundle
@@ -26,6 +26,7 @@ from .triage import check_suite
 COMMANDS: dict[str, tuple[tuple[str, ...], Callable[..., Any], str | None]] = {"inspect-policy": (("policy",), inspect_policy, None)}
 COMMANDS["inspect-suite"] = (("suite",), inspect_suite, "consistent_expectations")
 COMMANDS["merge-suites"] = (("suite", "incoming"), merge_suites, None)
+COMMANDS["select-changes"] = (("suite", "incoming"), select_changes, None)
 COMMANDS["select-suite"] = (("suite", "selection"), select_suite, None)
 COMMANDS["triage-suite"] = (("policy", "suite"), triage_suite, "matches_expectations")
 COMMANDS["reduce-suite"] = (("policy", "suite"), reduce_suite, None)
@@ -175,6 +176,7 @@ COMMAND_HELP = {
         "strict exit fails on conflicting expectations."
     ),
     "merge-suites": "Append two same-version suites; duplicate case IDs fail closed.",
+    "select-changes": "Export added or modified cases in incoming order for replay.",
     "select-suite": "Select exact case IDs from a suite, preserving source order.",
     "triage-suite": (
         "Group failed expectations by rule, path and reason; strict exit fails "
