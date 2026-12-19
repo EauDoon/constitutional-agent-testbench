@@ -23,7 +23,24 @@ def inspect_policy(policy: Policy | dict[str, Any]) -> dict[str, Any]:
                       for path in paths]})
 
 
-def inspect_suite(suite: Any) -> dict[str, Any]:
+def _explain_group(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    if len({case["expected_passed"] for case in cases}) > 1:
+        findings.append({"kind": "verdict", "case_ids": [case["case_id"] for case in cases]})
+    # Only authors who asserted the same rule can disagree over its outcome.
+    rules: dict[str, dict[str, Any]] = {}
+    for case in cases:
+        for key, value in sorted(case.get("expected_rules", {}).items()):
+            rules.setdefault(key, {})[case["case_id"]] = value
+            if case["expected_passed"] and not value["passed"]:
+                findings.append({"kind": "impossible_pass", "rule_id": key, "case_ids": [case["case_id"]]})
+    for key, assertions in sorted(rules.items()):
+        if len({(row["passed"], row["reason_code"]) for row in assertions.values()}) > 1:
+            findings.append({"kind": "rule", "rule_id": key, "case_ids": list(assertions)})
+    return findings
+
+
+def inspect_suite(suite: Any, *, explain_conflicts: bool = False) -> dict[str, Any]:
     """Identify duplicate inputs and contradictory expectations without response values."""
     fixtures = validate_suite(suite)
     groups: dict[str, list[dict[str, Any]]] = {}
@@ -49,13 +66,16 @@ def inspect_suite(suite: Any) -> dict[str, Any]:
                     asserted[identifier] = assertion
             duplicates.append({"case_ids": [case["case_id"] for case in cases],
                                "conflicting_expectations": conflict})
-    return bounded_artifact({"suite_version": fixtures["suite_version"],
+    report: dict[str, Any] = {"suite_version": fixtures["suite_version"],
         "case_count": len(fixtures["cases"]), "unique_response_count": len(groups),
         "expected_pass_count": sum(case["expected_passed"] for case in fixtures["cases"]),
         "duplicate_responses": duplicates,
         "contradictory_case_ids": contradictory_cases,
         "consistent_expectations": not contradictory_cases and not any(
-            group["conflicting_expectations"] for group in duplicates)})
+            group["conflicting_expectations"] for group in duplicates)}
+    if explain_conflicts:
+        report["conflicts"] = [row for group in groups.values() for row in _explain_group(group)]
+    return bounded_artifact(report)
 
 
 def diff_suites(suite: Any, incoming: Any) -> dict[str, Any]:
