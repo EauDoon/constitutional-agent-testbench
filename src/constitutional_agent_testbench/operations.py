@@ -19,13 +19,14 @@ from .replay import create_replay_bundle, replay_bundle
 from .suite import validate_suite_report
 from .curation import capture_assertions, shard_suite, select_outcomes, deduplicate_suite, import_responses
 from .inspection import diff_suites, audit_assertions
-from .compare import migration_expectations
+from .compare import migration_expectations, select_regressions
 from .triage import check_suite
 
 # Command: (ordered JSON inputs, library function, strict success field).
 COMMANDS: dict[str, tuple[tuple[str, ...], Callable[..., Any], str | None]] = {"inspect-policy": (("policy",), inspect_policy, None)}
 COMMANDS["inspect-suite"] = (("suite",), inspect_suite, "consistent_expectations")
 COMMANDS["merge-suites"] = (("suite", "incoming"), merge_suites, None)
+COMMANDS["select-regressions"] = (("policy", "candidate", "suite"), select_regressions, None)
 COMMANDS["select-changes"] = (("suite", "incoming"), select_changes, None)
 COMMANDS["select-suite"] = (("suite", "selection"), select_suite, None)
 COMMANDS["triage-suite"] = (("policy", "suite"), triage_suite, "matches_expectations")
@@ -176,6 +177,7 @@ COMMAND_HELP = {
         "strict exit fails on conflicting expectations."
     ),
     "merge-suites": "Append two same-version suites; duplicate case IDs fail closed.",
+    "select-regressions": "Export cases with new migration failures in suite order for replay.",
     "select-changes": "Export added or modified cases in incoming order for replay.",
     "select-suite": "Select exact case IDs from a suite, preserving source order.",
     "triage-suite": (
@@ -236,9 +238,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         if name == "reduce-suite":
             parser.add_argument("--preserve-witnesses", action="store_true",
                                 help="also retain an isolated failure for each rule that has one")
-        if name == "migration-expectations":
+        if name in ("migration-expectations", "select-regressions"):
             parser.add_argument("--by-assertion", action="store_true",
-                                help="show verdict and rule assertion changes even within mismatched cases")
+                                help="consider verdict and rule assertion changes even within mismatched cases")
         if name == "compare-witness-gates":
             parser.add_argument("--include-witnesses", action="store_true",
                                 help="include first witness case IDs for every selected rule in both revisions")
@@ -273,7 +275,7 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
         return function(*inputs, explain_assertions=arguments.explain_assertions)
     if arguments.command == "reduce-suite":
         return function(*inputs, preserve_witnesses=arguments.preserve_witnesses)
-    if arguments.command == "migration-expectations":
+    if arguments.command in ("migration-expectations", "select-regressions"):
         return function(*inputs, by_assertion=arguments.by_assertion)
     if arguments.command == "compare-witness-gates":
         return function(*inputs, include_witnesses=arguments.include_witnesses)
