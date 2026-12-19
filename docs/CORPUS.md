@@ -21,9 +21,25 @@ constitutional-agent-testbench replay replay.json --strict-exit
 ```
 
 `merge-suites LEFT RIGHT --output combined.json` appends same-version corpora in
-input order. Duplicate IDs fail instead of silently dropping, overwriting or
+input order. By default duplicate IDs fail instead of silently dropping, overwriting or
 renaming cases. `select-suite` accepts a JSON array of exact IDs, rejects unknown
 or duplicate IDs and empty selections, and preserves original case order.
+
+### Retry an import or apply a review
+
+Use `merge-suites original.json batch.json --skip-identical --output joined.json`
+to resume a partially imported batch. Only exact matches under the same ID
+are skipped. A change to a verdict, response or assertion stops the import.
+Different IDs remain separate even when their responses match.
+
+Use `merge-suites original.json reviewed.json --apply-expectations --output corrected.json`
+to apply a reviewed subset. Each ID and response must already match.
+The incoming verdict replaces the original verdict. Supplied rule assertions
+replace or add expectations by rule ID. Omitted rules stay in place.
+The original case order and responses are preserved. An unknown ID, changed
+response or remaining contradiction in the combined suite stops the update.
+Use `inspect-suite` to check consistency and `run-suite` to check results against
+your policy. The two merge options are mutually exclusive.
 
 ## Assertions and diagnostics
 

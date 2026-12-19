@@ -138,6 +138,8 @@ artifacts: list[dict[str, Any]] = [
     diff_suites(suite, suite),
     audit_assertions(policy, suite),
     merge_suites(suite, {"suite_version": "1.0", "cases": []}),
+    merge_suites(suite, suite, skip_identical=True),
+    merge_suites(suite, suite, apply_expectations=True),
     select_changes(suite, suite),
     select_regressions(policy, raw_policy, suite, by_assertion=True),
     select_suite(suite, ["approved"]),
