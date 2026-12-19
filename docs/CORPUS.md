@@ -152,6 +152,24 @@ no runnable cases. In that situation the first command exits 2 and preserves any
 export. Run the second command only after a successful export. Run the full suite
 when changing a policy because unedited cases may also behave differently.
 
+## Replay migration regressions
+
+Use the same policies and suite as `migration-expectations` to export just
+the cases that cause its strict check to fail.
+
+```sh
+constitutional-agent-testbench select-regressions before.json candidate.json suite.json --by-assertion --output regressions.json &&
+  constitutional-agent-testbench run-suite candidate.json regressions.json --strict-exit
+```
+
+By default the export includes cases that matched before and now fail an
+expectation. Use `--by-assertion` to include a new rule or verdict mismatch
+even if a different assertion was already wrong. A recovery alone does
+not qualify. The export contains full original responses and expectations
+in suite order. If nothing qualifies the command exits 2 and leaves the
+previous output untouched. A successful export should reproduce the failure
+on the candidate. Run the full suite again after making a correction.
+
 ## Split a corpus across local CI jobs
 
 `shard-suite suite.json partition.json --output shard.json` accepts
