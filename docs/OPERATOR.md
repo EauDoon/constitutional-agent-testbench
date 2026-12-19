@@ -182,6 +182,28 @@ listed code is reachable for every valid rule. The report adds
 `rules_with_all_reason_codes` and `rules_missing_reason_codes`. `--strict-reasons`
 returns 1 when any rule has such a gap, a stricter gate than `--strict-exit`;
 with both flags, either gap returns 1.
+
+To check a suite edit when the previous suite already had gaps, keep the policy
+fixed and compare observed rule and reason pairs.
+
+```sh
+constitutional-agent-testbench suite-coverage policy.json current.json --baseline prior.json --fail-on-loss
+constitutional-agent-testbench suite-coverage policy.json current.json --baseline prior.json --restore-lost --output restored.json
+constitutional-agent-testbench run-suite policy.json restored.json --strict-exit
+```
+
+The first command lists `lost_reasons` and `gained_reasons` in rule and reason order.
+Only newly lost pairs trigger `--fail-on-loss`. Changes in frequency alone do not.
+Add the absolute gates if needed. Expectations are evaluated separately by `run-suite`.
+
+The second command emits a suite containing the current fixtures followed by
+selected original baseline cases in baseline order. Each step chooses the first
+available case covering the most remaining gaps. This greedy choice need not
+produce the smallest suite. With no losses it returns the current suite.
+Both suites must have matching versions and satisfy their declared expectations.
+Existing IDs are reserved. Unrecoverable collisions and suite limits fail before
+writing. Use the recovery option separately from coverage gates.
+
 Migration comparisons list added, removed, modified, and reordered rules plus
 case verdict and rule-result changes. Both policies are evaluated independently.
 A result on the supplied corpus does not establish general equivalence or decide
@@ -244,7 +266,7 @@ With `--strict-exit`, exit 1 means:
 | `lint-policy` | A conflict was found; duplicate-only findings do not fail. |
 | `explain` | The response failed at least one rule. |
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
-| `suite-coverage` | At least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
+| `suite-coverage` | With `--fail-on-loss`, an observed rule and reason pair was lost. With `--strict-exit`, at least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
 | `handoff-locate` | A committed component has no matching backup copy, or a reconstructed profile fails native replay. |
 | `handoff-audit` | A named native component is absent, unreadable, or mismatched, or a complete group failed native replay. |

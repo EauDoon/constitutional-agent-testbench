@@ -5,7 +5,8 @@ from typing import Any
 from .evaluator import (FAILURE_REASON_BY_KIND, REASON_MISSING, REASON_NOT_APPLICABLE,
                         REASON_SATISFIED)
 from .policy import Policy, validate_policy
-from .suite import evaluate_suite
+from .suite import evaluate_suite, validate_suite
+from .workflow import WorkflowInputError, bounded_artifact
 
 
 def reachable_reason_codes(kind: str, guarded: bool = False) -> list[str]:
@@ -51,3 +52,47 @@ def suite_coverage(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any
             "rules_missing_reason_codes": [row["rule_id"] for row in rows
                                            if row["unexercised_reason_codes"]],
             "coverage_scope": "observed fixture outcomes only"}
+
+
+def _observations(case: dict[str, Any]) -> set[tuple[str, str]]:
+    return {(row["rule_id"], row["reason_code"]) for row in case["evaluation"]["rule_results"]}
+
+
+def _observed(report: dict[str, Any]) -> set[tuple[str, str]]:
+    return set().union(*(_observations(case) for case in report["cases"]))
+
+
+def compare_coverage(policy: Policy, suite: Any, previous: Any) -> dict[str, Any]:
+    """Compare seen rule/reason pairs under one policy regardless of fixture identity."""
+    current = suite_coverage(policy, suite)
+    before = _observed(evaluate_suite(policy, previous))
+    after = {(row["rule_id"], reason) for row in current["rules"] for reason in row["reason_counts"]}
+
+    def ordered(pairs: set[tuple[str, str]]) -> list[dict[str, str]]:
+        return [{"rule_id": rule, "reason_code": code} for rule, code in sorted(pairs)]
+
+    return {**current, "lost_reasons": ordered(before - after), "gained_reasons": ordered(after - before)}
+
+
+def restore_coverage(policy: Policy, suite: Any, previous: Any) -> dict[str, Any]:
+    """Append original cases without overwriting current IDs or changing expectations."""
+    current, prior = validate_suite(suite), validate_suite(previous)
+    if current["suite_version"] != prior["suite_version"]:
+        raise WorkflowInputError("Coverage restoration requires matching suite versions.")
+    after, before = evaluate_suite(policy, current), evaluate_suite(policy, prior)
+    if not (after["matches_expectations"] and before["matches_expectations"]):
+        raise WorkflowInputError("Coverage restoration requires matching expectations in both suites.")
+    missing = _observed(before) - _observed(after)
+    occupied = {case["case_id"] for case in current["cases"]}
+    available = {i: _observations(case) for i, case in enumerate(before["cases"])
+                 if case["case_id"] not in occupied}
+    selected = []
+    while missing:
+        # Stable source order breaks ties. A selected case cannot cover a second missing pair later.
+        index = max(available, key=lambda i: len(available[i] & missing), default=None)
+        if index is None or not (available[index] & missing):
+            raise WorkflowInputError("Lost reasons require a case ID already in use.")
+        missing -= available.pop(index)
+        selected.append(index)
+    current["cases"].extend(prior["cases"][i] for i in sorted(selected))
+    return bounded_artifact(validate_suite(current))

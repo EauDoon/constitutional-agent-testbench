@@ -30,7 +30,7 @@ from .authoring import lint_policy
 from .explain import explain_response
 from .probes import generate_rule_probes
 from .suite import evaluate_suite
-from .coverage import suite_coverage
+from .coverage import compare_coverage, restore_coverage, suite_coverage
 from .compare import compare_policies
 from .receipt import create_receipt, verify_receipt
 from .authorization import (DEFAULT_AUTHORIZATION_TTL_SECONDS, MAX_AUTHORIZATION_TTL_SECONDS,
@@ -153,6 +153,12 @@ def _build_parser() -> argparse.ArgumentParser:
             command_parser.add_argument("--strict-exit", action="store_true",
                                         help="return 1 when the command's stated condition fails")
         if name == "suite-coverage":
+            command_parser.add_argument("--baseline", action="append", metavar="SUITE",
+                                        help="compare observed rule reasons against this earlier suite")
+            command_parser.add_argument("--fail-on-loss", action="store_true",
+                                        help="return 1 for previously observed reasons absent now")
+            command_parser.add_argument("--restore-lost", action="store_true",
+                                        help="emit an executable suite with prior cases covering lost reasons")
             command_parser.add_argument(
                 "--strict-reasons", action="store_true",
                 help="return 1 unless every rule produced every reason code its kind can "
@@ -476,7 +482,17 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         raise CliUsageError(
             "Unknown option or extra argument. Use --help to inspect usage."
         )
-    return _build_parser().parse_args(argv)
+    parsed = _build_parser().parse_args(argv)
+    if parsed.command == "suite-coverage":
+        if parsed.baseline:
+            if len(parsed.baseline) != 1:
+                raise CliUsageError("Supply --baseline only once.")
+            parsed.baseline = parsed.baseline[0]
+        elif parsed.restore_lost or parsed.fail_on_loss:
+            raise CliUsageError("Coverage recovery and loss checks require --baseline.")
+        if parsed.restore_lost and (parsed.fail_on_loss or parsed.strict_exit or parsed.strict_reasons):
+            raise CliUsageError("Run coverage gates separately from --restore-lost.")
+    return parsed
 
 
 def _is_blank_path(value: str) -> bool:
@@ -502,7 +518,7 @@ def _guard_output(arguments):
         raise CliUsageError("--output writes a file and does not accept an empty path or '-'.")
     fields = (COMMANDS[arguments.command][0] if arguments.command in COMMANDS
               else ("policy", "response", "candidate", "suite", "receipt", "action",
-                    "decision", "trusted_keys", "private_key", "log"))
+                    "decision", "trusted_keys", "private_key", "log", "baseline"))
     try:
         destination = Path(output)
         inputs = [getattr(arguments, field, None) for field in fields]
@@ -685,7 +701,7 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
             raise CliUsageError("Only one JSON input may be read from standard input per command.")
         return run_operation(arguments, _load_json_argument)
     input_paths = [getattr(arguments, field) for field in
-                   ("policy", "response", "candidate", "suite", "receipt")
+                   ("policy", "response", "candidate", "suite", "receipt", "baseline")
                    if hasattr(arguments, field)]
     if input_paths.count("-") > 1:
         raise CliUsageError(
@@ -698,7 +714,13 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
     if arguments.command == "run-suite":
         return evaluate_suite(policy, _load_json_argument(arguments.suite))
     if arguments.command == "suite-coverage":
-        return suite_coverage(policy, _load_json_argument(arguments.suite))
+        suite = _load_json_argument(arguments.suite)
+        if arguments.baseline is None:
+            return suite_coverage(policy, suite)
+        previous = _load_json_argument(arguments.baseline)
+        if arguments.restore_lost:
+            return restore_coverage(policy, suite, previous)
+        return compare_coverage(policy, suite, previous)
     if arguments.command == "compare-policies":
         return compare_policies(policy, _load_json_argument(arguments.candidate),
                                 _load_json_argument(arguments.suite))
@@ -767,6 +789,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         })
         return 2
 
+    if arguments.command == "suite-coverage" and arguments.fail_on_loss and result["lost_reasons"]:
+        return 1
     if arguments.command == "suite-coverage" and (arguments.strict_exit or arguments.strict_reasons):
         outcome_gap = arguments.strict_exit and bool(
             result["unexercised_passes"] or result["unexercised_failures"])
