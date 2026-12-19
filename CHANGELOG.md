@@ -11,6 +11,10 @@ original wording.
 
 ## [Unreleased]
 
+### Corpus review
+
+- Identify disputed verdicts and rules with `inspect-suite --explain-conflicts` and export the affected groups with `select-conflicts`.
+
 ### Fixed
 
 - Incomplete witness exports now identify every affected rule and specify which kind of fixture is missing.

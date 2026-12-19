@@ -120,6 +120,20 @@ The value-free acknowledgement gives the version and case count. Invalid suites
 return exit 2. `inspect-suite` remains the separate expectation-consistency check.
 
 
+## Resolve conflicting expectations
+
+Run `inspect-suite suite.json --explain-conflicts --strict-exit` to identify
+disputed verdicts, differences in an asserted rule's result or reason code,
+and passing cases that explicitly expect a failed rule. The report names
+the relevant case IDs and rule IDs without including response values.
+
+Use `select-conflicts suite.json --output review.json` to collect every
+affected response group, including peers with complementary assertions,
+and any isolated contradictions. This **fixture file contains responses**.
+It preserves suite version, case order and expectations for review. A
+consistent suite returns 2 and leaves any existing export unchanged.
+Run the inspection again after reconciling the original cases.
+
 ## Capture reason-code regression assertions
 
 `capture-assertions policy.json suite.json --output asserted.json` upgrades a
