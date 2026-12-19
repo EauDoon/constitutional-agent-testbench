@@ -37,7 +37,7 @@ from .decision_log import (DecisionLogInputError, compare_decision_log, import_d
 from .suite import validate_suite_report
 from .curation import capture_assertions, shard_suite, select_outcomes, deduplicate_suite, import_responses
 from .inspection import diff_suites, audit_assertions
-from .compare import migration_expectations
+from .compare import migration_expectations, select_regressions
 from .triage import check_suite
 
 from .witness import (
@@ -78,6 +78,7 @@ __all__ = [
     "merge_suites",
     "select_suite",
     "select_changes",
+    "select_regressions",
     "triage_suite",
     "reduce_suite",
     "create_suite_receipt",

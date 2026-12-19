@@ -17,6 +17,8 @@ original wording.
 
 ### Added
 
+- Export newly failing migration cases for replay with `select-regressions` or the Python `select_regressions` function.
+
 - Export new and edited fixtures for replay with `select-changes` or the Python `select_changes` function.
 
 - Combine compatible rule expectations from several authors with `deduplicate-suite --combine-assertions`.
