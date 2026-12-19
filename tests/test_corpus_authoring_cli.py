@@ -119,6 +119,33 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(migration["regressions"], ["case-003"])
 
+    def test_select_regressions_exports_only_new_mismatches_for_replay(self):
+        def save_policy(name, value):
+            rules = [{"rule_id": key, "kind": "equals", "path": key, "value": value} for key in ("x", "y")]
+            return self.save(name, {**policy(), "rules": rules})
+
+        left, right = save_policy("left.json", 1), save_policy("right.json", 2)
+        swap = {"case_id": "swap", "response": {"x": 1, "y": 2}, "expected_passed": False,
+                "expected_rules": {key: {"passed": True, "reason_code": "RULE_SATISFIED"} for key in ("x", "y")}}
+        stable = {"case_id": "old", "response": {}, "expected_passed": True}
+        recovered = {"case_id": "fixed", "response": {"x": 2, "y": 2}, "expected_passed": True}
+        regression = {"case_id": "lost", "response": {"x": 1, "y": 1}, "expected_passed": True}
+        source = self.save("cases.json", {"suite_version": "1.1", "cases": [swap, stable, recovered, regression]})
+        target = self.root / "regressions.json"
+        args = ("select-regressions", left, right, source, "--output", str(target))
+        self.assertEqual(self.call(*args)[0], 0)
+        self.assertEqual(json.loads(target.read_bytes())["cases"], [regression])
+        self.assertEqual(self.call(*args, "--by-assertion")[0], 0)
+        saved = target.read_bytes()
+        self.assertEqual(json.loads(saved), {"suite_version": "1.1", "cases": [swap, regression]})
+        self.assertEqual(self.call("run-suite", right, str(target), "--strict-exit")[0], 1)
+        self.assertEqual(self.call("migration-expectations", left, right, str(target),
+                                   "--by-assertion", "--strict-exit")[0], 1)
+        for extra in ([], ["--by-assertion"]):
+            self.assertEqual(self.call("select-regressions", left, left, source, *extra,
+                                       "--output", str(target))[0], 2)
+            self.assertEqual(target.read_bytes(), saved)
+
     def test_assertion_swap_inside_an_existing_failure(self):
         def two_rules(value):
             return {**policy(), "rules": [{"rule_id": key, "kind": "equals", "path": key, "value": value}
@@ -164,6 +191,7 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             ("capture-assertions", self.policy, self.suite),
             ("diff-suites", self.suite, self.suite),
             ("select-changes", self.suite, self.suite),
+            ("select-regressions", self.policy, "candidate.json", self.suite),
             ("shard-suite", self.suite, "partition.json"),
             ("select-outcomes", self.policy, self.suite, "selection.json"),
             ("deduplicate-suite", self.suite),

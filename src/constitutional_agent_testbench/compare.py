@@ -62,6 +62,10 @@ def compare_policies(before: Policy | dict[str, Any], after: Policy | dict[str, 
             "comparison_scope": "supplied fixtures only; no policy recommendation"}
 
 
+def _new_mismatch(change: dict[str, Any]) -> bool:
+    return bool(change["new_mismatches"]) or change["verdict_change"] == "regression"
+
+
 def migration_expectations(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
                            suite: Any, *, by_assertion: bool = False) -> dict[str, Any]:
     """Identify expectation regressions even when the overall verdict stays fixed."""
@@ -90,6 +94,20 @@ def migration_expectations(policy: Policy | dict[str, Any], candidate: Policy | 
         "comparison_scope": "supplied expectations only; no policy recommendation"}
     if by_assertion:
         result["assertion_changes"] = changes
-        result["no_new_mismatches"] = not any(
-            row["new_mismatches"] or row["verdict_change"] == "regression" for row in changes)
+        result["no_new_mismatches"] = not any(_new_mismatch(row) for row in changes)
     return bounded_artifact(result)
+
+
+def select_regressions(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
+                       suite: Any, *, by_assertion: bool = False) -> dict[str, Any]:
+    """Keep exactly the original cases that cause the selected migration gate to fail."""
+    from .curation import select_suite
+    from .workflow import WorkflowInputError
+
+    report = migration_expectations(policy, candidate, suite, by_assertion=by_assertion)
+    identifiers = report["regressions"]
+    if by_assertion:
+        identifiers = [row["case_id"] for row in report["assertion_changes"] if _new_mismatch(row)]
+    if not identifiers:
+        raise WorkflowInputError("No regression cases to export for this migration.")
+    return select_suite(suite, identifiers)
