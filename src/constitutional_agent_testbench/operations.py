@@ -10,7 +10,7 @@ from .witness import (
     witness_gate_suite, witness_map, witness_subset,
 )
 from .inspection import inspect_policy, inspect_suite
-from .curation import merge_suites, select_suite, select_changes, reduce_suite
+from .curation import merge_suites, select_suite, select_changes, select_conflicts, reduce_suite
 from .triage import triage_suite
 from .corpus_receipt import create_suite_receipt, verify_suite_receipt
 from .replay import create_replay_bundle, replay_bundle
@@ -27,6 +27,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], Callable[..., Any], str | None]] = {"
 COMMANDS["inspect-suite"] = (("suite",), inspect_suite, "consistent_expectations")
 COMMANDS["merge-suites"] = (("suite", "incoming"), merge_suites, None)
 COMMANDS["select-regressions"] = (("policy", "candidate", "suite"), select_regressions, None)
+COMMANDS["select-conflicts"] = (("suite",), select_conflicts, None)
 COMMANDS["select-changes"] = (("suite", "incoming"), select_changes, None)
 COMMANDS["select-suite"] = (("suite", "selection"), select_suite, None)
 COMMANDS["triage-suite"] = (("policy", "suite"), triage_suite, "matches_expectations")
@@ -178,6 +179,7 @@ COMMAND_HELP = {
     ),
     "merge-suites": "Append two same-version suites; duplicate case IDs fail closed.",
     "select-regressions": "Export cases with new migration failures in suite order for replay.",
+    "select-conflicts": "Export conflicting response groups and isolated contradictions in suite order.",
     "select-changes": "Export added or modified cases in incoming order for replay.",
     "select-suite": "Select exact case IDs from a suite, preserving source order.",
     "triage-suite": (
@@ -229,6 +231,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "inspect-suite":
+            parser.add_argument("--explain-conflicts", action="store_true",
+                                help="show which cases disagree on each rule, verdict or impossible pass")
         if name == "deduplicate-suite":
             parser.add_argument("--combine-assertions", action="store_true",
                                 help="keep the first ID per response and combine compatible rule expectations")
@@ -269,6 +274,8 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "inspect-suite":
+        return function(*inputs, explain_conflicts=arguments.explain_conflicts)
     if arguments.command == "deduplicate-suite":
         return function(*inputs, combine_assertions=arguments.combine_assertions)
     if arguments.command == "triage-suite":

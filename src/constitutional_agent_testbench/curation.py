@@ -32,6 +32,20 @@ def select_suite(suite: Any, selection: Any) -> dict[str, Any]:
     return bounded_artifact(fixtures)
 
 
+def select_conflicts(suite: Any) -> dict[str, Any]:
+    """Keep every member of conflicting response groups and any standalone contradictions."""
+    from .inspection import inspect_suite
+
+    report = inspect_suite(suite)
+    selected = set(report["contradictory_case_ids"])
+    for group in report["duplicate_responses"]:
+        if group["conflicting_expectations"]:
+            selected.update(group["case_ids"])
+    if not selected:
+        raise WorkflowInputError("No conflicting expectations to export.")
+    return select_suite(suite, sorted(selected))
+
+
 def select_changes(suite: Any, incoming: Any) -> dict[str, Any]:
     """Export additions and edited fixtures in the incoming suite's order."""
     from .inspection import diff_suites
