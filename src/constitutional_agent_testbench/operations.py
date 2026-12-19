@@ -177,7 +177,7 @@ COMMAND_HELP = {
         "Find repeated responses and conflicting expectations without values; "
         "strict exit fails on conflicting expectations."
     ),
-    "merge-suites": "Append two same-version suites; duplicate case IDs fail closed.",
+    "merge-suites": "Append same-version suites, rejecting duplicate IDs by default, or apply reviewed expectations.",
     "select-regressions": "Export cases with new migration failures in suite order for replay.",
     "select-conflicts": "Export conflicting response groups and isolated contradictions in suite order.",
     "select-changes": "Export added or modified cases in incoming order for replay.",
@@ -231,6 +231,12 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "merge-suites":
+            mode = parser.add_mutually_exclusive_group()
+            mode.add_argument("--skip-identical", action="store_true",
+                              help="retry an import, skipping only identical cases with the same ID")
+            mode.add_argument("--apply-expectations", action="store_true",
+                              help="update verdicts and supplied rule expectations for unchanged existing responses")
         if name == "inspect-suite":
             parser.add_argument("--explain-conflicts", action="store_true",
                                 help="show which cases disagree on each rule, verdict or impossible pass")
@@ -274,6 +280,9 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "merge-suites":
+        return function(*inputs, skip_identical=arguments.skip_identical,
+                        apply_expectations=arguments.apply_expectations)
     if arguments.command == "inspect-suite":
         return function(*inputs, explain_conflicts=arguments.explain_conflicts)
     if arguments.command == "deduplicate-suite":

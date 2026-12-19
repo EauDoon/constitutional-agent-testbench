@@ -6,12 +6,39 @@ from .workflow import bounded_artifact, WorkflowInputError
 from .policy import Policy, validate_policy
 
 
-def merge_suites(suite: Any, incoming: Any) -> dict[str, Any]:
-    """Append two owned suites; never silently rename, deduplicate or overwrite cases."""
+def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
+                 apply_expectations: bool = False) -> dict[str, Any]:
+    """Append strictly by default. Opt into retrying an import or applying a reviewed subset."""
+    from .common import canonical_json
+    from .inspection import inspect_suite
+
+    if skip_identical and apply_expectations:
+        raise WorkflowInputError("Choose only one merge mode.")
     left, right = validate_suite(suite), validate_suite(incoming)
     if left["suite_version"] != right["suite_version"]:
         raise SuiteInputError("Merged suites must use the same version.")
-    left["cases"].extend(right["cases"])
+    if not (skip_identical or apply_expectations):
+        left["cases"].extend(right["cases"])
+        return bounded_artifact(validate_suite(left))
+
+    existing = {case["case_id"]: case for case in left["cases"]}
+    for item in right["cases"]:
+        target = existing.get(item["case_id"])
+        if skip_identical:
+            if target is None:
+                left["cases"].append(item)
+            elif canonical_json(target) != canonical_json(item):
+                raise WorkflowInputError("A repeated case ID has different contents.")
+            continue
+        if target is None:
+            raise WorkflowInputError("Reviewed expectations require existing case IDs.")
+        if canonical_json(target["response"]) != canonical_json(item["response"]):
+            raise WorkflowInputError("Reviewed expectations refer to a changed response.")
+        target["expected_passed"] = item["expected_passed"]
+        if item.get("expected_rules"):
+            target.setdefault("expected_rules", {}).update(item["expected_rules"])
+    if apply_expectations and not inspect_suite(left)["consistent_expectations"]:
+        raise WorkflowInputError("The reviewed suite still has contradictory expectations.")
     return bounded_artifact(validate_suite(left))
 
 

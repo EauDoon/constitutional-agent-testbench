@@ -77,6 +77,52 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertEqual(self.call("inspect-suite", "-", "--explain-conflicts", stdin=json.dumps(legacy))[1]
                          ["conflicts"], [{"kind": "verdict", "case_ids": ["a", "d"]}])
 
+    def test_retry_import_skips_only_whole_matching_cases(self):
+        first, second, third = suite()["cases"]
+        new = {**third, "case_id": "new"}
+        target = self.root / "result.json"
+
+        def merge(left, cases, *flags):
+            payload = {"suite_version": "1.0", "cases": cases}
+            return self.call("merge-suites", left, "-", *flags, "--output", str(target), stdin=json.dumps(payload))[0]
+
+        overlap = [second, new, first]
+        self.assertEqual(merge(self.suite, overlap), 2)
+        self.assertEqual(merge(self.suite, overlap, "--skip-identical"), 0)
+        before = target.read_bytes()
+        self.assertEqual(json.loads(before)["cases"], [first, second, third, new])
+        copy = self.save("again.json", json.loads(before))
+        self.assertEqual(merge(copy, overlap, "--skip-identical"), 0)
+        for changed in ({**first, "response": {"action": 0}}, {**second, "expected_passed": True}):
+            self.assertEqual(merge(self.suite, [new, changed], "--skip-identical"), 2)
+        self.assertEqual(merge(self.suite, overlap, "--skip-identical", "--apply-expectations"), 2)
+        self.assertEqual(target.read_bytes(), before)
+
+    def test_apply_review_preserves_other_assertions_and_rejects_stale_or_inconsistent_edits(self):
+        good = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        bad = {"passed": False, "reason_code": "FIELD_MISSING"}
+        first, second, third = suite()["cases"]
+        first["expected_rules"] = {"r": good, "extra": good}
+        peer = {**first, "case_id": "peer", "expected_rules": {}}
+        source = {"suite_version": "1.1", "cases": [first, second, third, peer]}
+        left = self.save("review-base.json", source)
+        target = self.root / "corrected.json"
+
+        def apply(cases):
+            return self.call("merge-suites", left, "-", "--apply-expectations", "--output", str(target),
+                             stdin=json.dumps({"suite_version": "1.1", "cases": cases}))[0]
+
+        change = {**first, "expected_passed": False, "expected_rules": {"r": bad}}
+        self.assertEqual(apply([{**peer, "expected_passed": False}, change]), 0)
+        before = target.read_bytes()
+        self.assertEqual(json.loads(before)["cases"], [
+            {**change, "expected_rules": {"r": bad, "extra": good}}, second, third, {**peer, "expected_passed": False}])
+        for item in [change, {**change, "expected_passed": True}, {**first, "response": {"action": 0}},
+                     {**first, "case_id": "absent"}]:
+            self.assertEqual(apply([{**second, "expected_passed": True}, item]), 2)
+            self.assertEqual(target.read_bytes(), before)
+        self.assertEqual(json.loads(Path(left).read_bytes()), source)
+
     def test_combine_assertions_preserves_order_types_and_previous_export_on_conflict(self):
         passed = {"passed": True, "reason_code": "RULE_SATISFIED"}
         missing = {"passed": False, "reason_code": "FIELD_MISSING"}
