@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Compare observed reasons against an earlier suite, fail on new coverage losses, or restore missing coverage from original cases.
+
 - Retry overlapping imports with `merge-suites --skip-identical` or apply a reviewed subset with `--apply-expectations`.
 
 - Identify disputed verdicts and rules with `inspect-suite --explain-conflicts` and export the affected groups with `select-conflicts`.
