@@ -77,7 +77,7 @@ th:nth-child(2),th:nth-child(3),td:nth-child(2),td:nth-child(3){white-space:nowr
 <dt>Policy schema · <code>policy.py</code></dt><dd>Validate the declared version, field paths and rule kinds. Imports common.</dd>
 <dt>Rule evaluator · <code>evaluator.py</code></dt><dd>Compile rules and produce a verdict and reason code for each rule. Imports common, policy.</dd>
 <dt>Fixture suite · <code>suite.py</code></dt><dd>Check each fixture against its expected verdict and optional rule assertions. Imports common, evaluator, policy.</dd>
-<dt>Reason coverage · <code>coverage.py</code></dt><dd>Count observed outcomes and identify missing reason codes. Imports evaluator, policy, suite.</dd>
+<dt>Reason coverage · <code>coverage.py</code></dt><dd>Count observed outcomes and identify missing reason codes. Imports common, evaluator, policy, suite.</dd>
 <dt>Policy migration · <code>compare.py</code></dt><dd>Compare individual rules and case verdicts across two policies. Imports common, policy, suite.</dd>
 <dt>Peer ordering · <code>precedence.py</code></dt><dd>Check whether changing the order of declared peers changes the evidence. Imports common, evaluator, policy.</dd>
 <dt>Receipt verification · <code>receipt.py</code></dt><dd>Bind the input digests to an evaluation and recompute the binding. Imports common, evaluator, policy.</dd>
@@ -159,6 +159,7 @@ th:nth-child(2),th:nth-child(3),td:nth-child(2),td:nth-child(3){white-space:nowr
           "label": "Reason coverage",
           "summary": "Count observed outcomes and identify missing reason codes.",
           "imports": [
+            "common",
             "evaluator",
             "policy",
             "suite"

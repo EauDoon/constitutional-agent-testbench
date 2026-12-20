@@ -5,7 +5,8 @@ from typing import Any
 from .evaluator import (FAILURE_REASON_BY_KIND, REASON_MISSING, REASON_NOT_APPLICABLE,
                         REASON_SATISFIED)
 from .policy import Policy, validate_policy
-from .suite import evaluate_suite, validate_suite
+from .common import canonical_json
+from .suite import MAX_SUITE_CASES, evaluate_suite, validate_suite
 from .workflow import WorkflowInputError, bounded_artifact
 
 
@@ -25,14 +26,28 @@ def reachable_reason_codes(kind: str, guarded: bool = False) -> list[str]:
     return sorted(codes)
 
 
-def suite_coverage(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
+def _response_ids(fixtures: dict[str, Any], minimum: int) -> list[int]:
+    """Group equal canonical responses, independent of case IDs and assertions."""
+    if type(minimum) is not int or not 1 <= minimum <= MAX_SUITE_CASES:
+        raise WorkflowInputError(f"Minimum distinct responses must be between 1 and {MAX_SUITE_CASES}.")
+    seen: dict[str, int] = {}
+    return [seen.setdefault(canonical_json(case["response"]), index)
+            for index, case in enumerate(fixtures["cases"])]
+
+
+def suite_coverage(policy: Policy | dict[str, Any], suite: Any, *,
+                   min_distinct: int | None = None) -> dict[str, Any]:
     """Count observed rule pass/fail and reason-code coverage on a validated suite."""
     current = validate_policy(policy)
     guarded = {rule.rule_id for rule in current.rules if rule.when}
     report = evaluate_suite(current, suite)
     rules: dict[str, dict[str, Any]] = {}
-    for case in report["cases"]:
+    identities = _response_ids(validate_suite(suite), min_distinct) if min_distinct is not None else []
+    samples: dict[tuple[str, str], set[int]] = {}
+    for index, case in enumerate(report["cases"]):
         for item in case["evaluation"]["rule_results"]:
+            if identities:
+                samples.setdefault((item["rule_id"], item["reason_code"]), set()).add(identities[index])
             row = rules.setdefault(item["rule_id"], {"rule_id": item["rule_id"],
                 "path": item["path"], "kind": item["kind"], "passed_cases": 0,
                 "failed_cases": 0, "reason_counts": {}})
@@ -44,7 +59,18 @@ def suite_coverage(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any
         row["both_outcomes_observed"] = row["passed_cases"] > 0 and row["failed_cases"] > 0
         row["unexercised_reason_codes"] = [code for code in reachable_reason_codes(row["kind"], row["rule_id"] in guarded)
                                            if code not in row["reason_counts"]]
-    return {"policy_id": report["policy_id"], "case_count": report["case_count"],
+    extra: dict[str, Any] = {}
+    if min_distinct is not None:
+        gaps = []
+        for row in rows:
+            counts = {code: len(samples[row["rule_id"], code]) for code in sorted(row["reason_counts"])}
+            row["distinct_reason_counts"] = counts
+            for code, count in counts.items():
+                if count < min_distinct:
+                    gaps.append({"rule_id": row["rule_id"], "reason_code": code,
+                                 "distinct": count, "shortfall": min_distinct - count})
+        extra = {"minimum_distinct": min_distinct, "underrepresented_reasons": gaps}
+    return {**extra, "policy_id": report["policy_id"], "case_count": report["case_count"],
             "rules": rows, "rules_with_both_outcomes": sum(row["both_outcomes_observed"] for row in rows),
             "unexercised_failures": [row["rule_id"] for row in rows if not row["failed_cases"]],
             "unexercised_passes": [row["rule_id"] for row in rows if not row["passed_cases"]],
@@ -62,9 +88,10 @@ def _observed(report: dict[str, Any]) -> set[tuple[str, str]]:
     return set().union(*(_observations(case) for case in report["cases"]))
 
 
-def compare_coverage(policy: Policy, suite: Any, previous: Any) -> dict[str, Any]:
+def compare_coverage(policy: Policy, suite: Any, previous: Any, *,
+                     min_distinct: int | None = None) -> dict[str, Any]:
     """Compare seen rule/reason pairs under one policy regardless of fixture identity."""
-    current = suite_coverage(policy, suite)
+    current = suite_coverage(policy, suite, min_distinct=min_distinct)
     before = _observed(evaluate_suite(policy, previous))
     after = {(row["rule_id"], reason) for row in current["rules"] for reason in row["reason_counts"]}
 
