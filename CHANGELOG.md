@@ -13,6 +13,9 @@ original wording.
 
 ### Corpus review
 
+- Keep equal responses on the same review shard with `shard-suite --group-responses`.
+- Reassemble reviewed shards in source order with `merge-suites --restore-order SOURCE`, checking all IDs and responses.
+
 - Count distinct responses per observed rule and reason with `suite-coverage --min-distinct` and retain a requested number of examples during `reduce-suite`.
 
 - Compare observed reasons against an earlier suite, fail on new coverage losses, or restore missing coverage from original cases.

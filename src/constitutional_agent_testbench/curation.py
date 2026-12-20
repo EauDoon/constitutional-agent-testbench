@@ -7,20 +7,37 @@ from .policy import Policy, validate_policy
 from .coverage import _observations, _response_ids
 
 
+_NO_REFERENCE = object()
+
+
 def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
-                 apply_expectations: bool = False) -> dict[str, Any]:
-    """Append strictly by default. Opt into retrying an import or applying a reviewed subset."""
+                 apply_expectations: bool = False, restore_order: Any = _NO_REFERENCE) -> dict[str, Any]:
+    """Append strictly, retry imports, update expectations or reassemble reviewed shards."""
     from .common import canonical_json
     from .inspection import inspect_suite
 
-    if skip_identical and apply_expectations:
+    if sum((skip_identical, apply_expectations, restore_order is not _NO_REFERENCE)) > 1:
         raise WorkflowInputError("Choose only one merge mode.")
     left, right = validate_suite(suite), validate_suite(incoming)
     if left["suite_version"] != right["suite_version"]:
         raise SuiteInputError("Merged suites must use the same version.")
     if not (skip_identical or apply_expectations):
         left["cases"].extend(right["cases"])
-        return bounded_artifact(validate_suite(left))
+        combined = validate_suite(left)
+        if restore_order is not _NO_REFERENCE:
+            reference = validate_suite(restore_order)
+            if reference["suite_version"] != combined["suite_version"]:
+                raise SuiteInputError("The source suite must use the same version.")
+            reviewed = {case["case_id"]: case for case in combined["cases"]}
+            order = [case["case_id"] for case in reference["cases"]]
+            if reviewed.keys() != set(order):
+                raise WorkflowInputError("Shards must cover the exact source case IDs.")
+            for case in reference["cases"]:
+                current = reviewed[case["case_id"]]
+                if canonical_json(current["response"]) != canonical_json(case["response"]):
+                    raise WorkflowInputError("A reviewed response differs from its source.")
+            combined["cases"] = [reviewed[key] for key in order]
+        return bounded_artifact(combined)
 
     existing = {case["case_id"]: case for case in left["cases"]}
     for item in right["cases"]:
@@ -162,8 +179,10 @@ def capture_assertions(policy: Policy | dict[str, Any], suite: Any) -> dict[str,
     return bounded_artifact(validate_suite(fixtures))
 
 
-def shard_suite(suite: Any, partition: Any) -> dict[str, Any]:
-    """Select a zero-based round-robin shard in source order."""
+def shard_suite(suite: Any, partition: Any, *, group_responses: bool = False) -> dict[str, Any]:
+    """Select one shard in source order, optionally keeping equal responses together."""
+    from .common import canonical_json
+
     fixtures = validate_suite(suite)
     bounded_artifact(partition)
     if (not isinstance(partition, dict) or set(partition) != {"index", "count"}
@@ -171,7 +190,24 @@ def shard_suite(suite: Any, partition: Any) -> dict[str, Any]:
             or not 1 <= partition["count"] <= len(fixtures["cases"])
             or not 0 <= partition["index"] < partition["count"]):
         raise WorkflowInputError("Partition requires integer index and count; each shard must be nonempty.")
-    fixtures["cases"] = fixtures["cases"][partition["index"]::partition["count"]]
+    index, count = partition["index"], partition["count"]
+    if group_responses:
+        groups: dict[str, list[int]] = {}
+        for position, case in enumerate(fixtures["cases"]):
+            groups.setdefault(canonical_json(case["response"]), []).append(position)
+        if len(groups) < count:
+            raise WorkflowInputError("Grouped shards require at least one distinct response per shard.")
+        # Stable ties use the first occurrence, then the lowest shard index.
+        sizes = [0] * count
+        selected: set[int] = set()
+        for positions in sorted(groups.values(), key=len, reverse=True):
+            target = sizes.index(min(sizes))
+            sizes[target] += len(positions)
+            if target == index:
+                selected.update(positions)
+        fixtures["cases"] = [case for pos, case in enumerate(fixtures["cases"]) if pos in selected]
+    else:
+        fixtures["cases"] = fixtures["cases"][index::count]
     return bounded_artifact(fixtures)
 
 
