@@ -166,16 +166,25 @@ def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnes
     return bounded_artifact(validate_suite(fixtures))
 
 
-def capture_assertions(policy: Policy | dict[str, Any], suite: Any) -> dict[str, Any]:
+def capture_assertions(policy: Policy | dict[str, Any], suite: Any, *,
+                       rules: list[str] | None = None) -> dict[str, Any]:
     """Fill rule assertions only after all existing expectations pass."""
     fixtures = validate_suite(suite)
     report = evaluate_suite(policy, fixtures)
     if not report["matches_expectations"]:
         raise WorkflowInputError("Assertion capture requires matching existing expectations.")
+    available = {row["rule_id"] for row in report["cases"][0]["evaluation"]["rule_results"]}
+    if rules is not None and (not isinstance(rules, list) or not rules
+                              or any(not isinstance(rule, str) or rule not in available for rule in rules)
+                              or len(rules) != len(set(rules))):
+        raise WorkflowInputError("Select distinct rule IDs from the current policy.")
+    selected = available if rules is None else set(rules)
     fixtures["suite_version"] = "1.1"
     for case, observed in zip(fixtures["cases"], report["cases"], strict=True):
-        case["expected_rules"] = {row["rule_id"]: {"passed": row["passed"], "reason_code": row["reason_code"]}
-                                  for row in observed["evaluation"]["rule_results"]}
+        assertions = case.setdefault("expected_rules", {})
+        for row in observed["evaluation"]["rule_results"]:
+            if row["rule_id"] in selected:
+                assertions[row["rule_id"]] = {"passed": row["passed"], "reason_code": row["reason_code"]}
     return bounded_artifact(validate_suite(fixtures))
 
 
@@ -211,7 +220,8 @@ def shard_suite(suite: Any, partition: Any, *, group_responses: bool = False) ->
     return bounded_artifact(fixtures)
 
 
-def select_outcomes(policy: Policy | dict[str, Any], suite: Any, selection: Any) -> dict[str, Any]:
+def select_outcomes(policy: Policy | dict[str, Any], suite: Any, selection: Any, *,
+                    rule: str | None = None) -> dict[str, Any]:
     """Select an observed cohort while preserving original expectation intent."""
     bounded_artifact(selection)
     if not isinstance(selection, str) or selection not in {"mismatched", "matched", "passed", "failed"}:
@@ -222,6 +232,15 @@ def select_outcomes(policy: Policy | dict[str, Any], suite: Any, selection: Any)
     for case, observed in zip(fixtures["cases"], report["cases"], strict=True):
         actual = observed["evaluation"]["passed"]
         matches = observed["matches_expectation"]
+        if rule is not None:
+            result = next((row for row in observed["evaluation"]["rule_results"] if row["rule_id"] == rule), None)
+            if result is None:
+                raise WorkflowInputError("Choose a rule from the current policy.")
+            actual = result["passed"]
+            if selection in ("matched", "mismatched"):
+                if rule not in case.get("expected_rules", {}):
+                    continue
+                matches = rule not in observed["rule_assertion_mismatches"]
         if {"mismatched": not matches, "matched": matches, "passed": actual, "failed": not actual}[selection]:
             selected.append(case)
     if not selected:

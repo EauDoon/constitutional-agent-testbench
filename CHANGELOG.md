@@ -13,6 +13,9 @@ original wording.
 
 ### Corpus review
 
+- Capture only named rule assertions and retain existing expectations for other rules.
+- Select cases for replay by a single rule's result or assertion mismatch.
+
 - Keep equal responses on the same review shard with `shard-suite --group-responses`.
 - Reassemble reviewed shards in source order with `merge-suites --restore-order SOURCE`, checking all IDs and responses.
 

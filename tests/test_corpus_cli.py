@@ -63,6 +63,32 @@ class CorpusCliTests(unittest.TestCase):
             self.assertEqual(self.call(*command, self.suite, *extra)[0], 2)
         self.assertEqual(json.loads(Path(self.suite).read_text()), source)
 
+    def test_capture_only_selected_rules_preserves_other_assertions_and_checks_whole_suite(self):
+        policy = self.save("checks", {"schema_version": "1.0", "policy_id": "demo", "rules": [
+            {"rule_id": key, "kind": "false", "path": key} for key in ("action", "r", "extra")]})
+        missing = {"passed": False, "reason_code": "FIELD_MISSING"}
+        case = {"case_id": "missing", "response": {}, "expected_passed": False, "expected_rules": {"r": missing}}
+        suite = {"suite_version": "1.1", "cases": [case]}
+        args = ("capture-assertions", policy, "-", "--rule", "action")
+        code, result = self.call(*args, stdin=json.dumps(suite))
+        self.assertEqual(code, 0)
+        self.assertEqual(result["cases"][0]["expected_rules"], {"action": missing, "r": missing})
+        for rule in ("action", "unknown"):
+            self.assertEqual(self.call(*args, "--rule", rule, stdin=json.dumps(suite))[0], 2)
+        case["expected_rules"]["r"] = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        self.assertEqual(self.call(*args, stdin=json.dumps(suite))[0], 2)
+
+    def test_rule_outcomes_distinguish_observations_from_partial_assertions(self):
+        original = json.loads(Path(self.suite).read_text())
+        clean, missing = original["cases"]
+        wrong = dict(missing, case_id="wrong", expected_rules={"r": {"passed": False, "reason_code": "VALUE_NOT_FALSE"}})
+        path = self.save("suite2", dict(original, cases=[clean, wrong, missing]))
+        cmd = ("select-outcomes", self.policy, path, "-", "--rule", "r")
+        for mode, rows in (("matched", [missing]), ("mismatched", [wrong]), ("failed", [wrong, missing]),
+                           ("passed", [clean])):
+            self.assertEqual(self.call(*cmd, stdin=json.dumps(mode)), (0, dict(original, cases=rows)))
+        self.assertEqual(self.call(*cmd, "--rule", "r", stdin='"failed"')[0], 2)
+
     def test_export_and_replay_workflow_and_strict_regression(self):
         bundle = str(self.root / "bundle.json")
         self.assertEqual(self.call("create-replay", self.policy, self.suite, "--output", bundle),

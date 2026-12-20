@@ -159,6 +159,16 @@ regression. It preserves responses and case order and leaves inputs untouched.
 Review the captured baseline before relying on it; observed behavior is not an
 independent correctness oracle.
 
+For a smaller review, choose the new rules explicitly.
+
+```sh
+constitutional-agent-testbench capture-assertions policy.json suite.json --rule ready --rule hold --output focused.json
+```
+
+This adds the selected observations to every case and preserves all other
+assertions. Any existing mismatch still blocks the operation, including one
+on a rule outside the selection. Use distinct IDs from the current policy.
+
 
 ## Review fixture changes
 
@@ -236,6 +246,14 @@ it is not a regression. The selected suite preserves original assertions and
 responses. An empty cohort returns exit 2 and produces no file, because empty
 suites cannot provide a regression gate.
 
+
+Use `select-outcomes policy.json suite.json selection.json --rule ready`
+to focus on one current rule. With `"passed"` or `"failed"`, selection uses
+the observed rule result even when the case has no assertion for that rule.
+With `"matched"` or `"mismatched"`, only cases with an explicit assertion
+for that rule participate. Both the result and reason code must match.
+Other rules and the overall verdict do not affect selection. The output
+retains full cases in source order.
 
 ## Remove duplicate fixtures
 
