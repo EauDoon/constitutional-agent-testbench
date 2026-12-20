@@ -485,6 +485,10 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             "Unknown option or extra argument. Use --help to inspect usage."
         )
     parsed = _build_parser().parse_args(argv)
+    if parsed.command == "merge-suites" and parsed.restore_order is not None:
+        if len(parsed.restore_order) != 1:
+            raise CliUsageError("Supply --restore-order only once.")
+        parsed.restore_order = parsed.restore_order[0]
     if parsed.command in ("suite-coverage", "reduce-suite") and parsed.min_distinct is not None:
         if len(parsed.min_distinct) != 1:
             raise CliUsageError("Supply --min-distinct only once.")
@@ -529,6 +533,7 @@ def _guard_output(arguments):
     try:
         destination = Path(output)
         inputs = [getattr(arguments, field, None) for field in fields]
+        inputs.append(getattr(arguments, "restore_order", None))
         inputs.extend(path for _, path in getattr(arguments, "member", ()))
         inputs.extend(path for _, path in getattr(arguments, "copy", ()))
         inputs.extend(path for _, _, path in getattr(arguments, "item", ()))
@@ -704,6 +709,8 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
         return joint.assemble(arguments.command, values)
     if arguments.command in COMMANDS:
         fields = COMMANDS[arguments.command][0]
+        if arguments.command == "merge-suites":
+            fields = (*fields, "restore_order")
         if sum(getattr(arguments, field) == "-" for field in fields) > 1:
             raise CliUsageError("Only one JSON input may be read from standard input per command.")
         return run_operation(arguments, _load_json_argument)

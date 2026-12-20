@@ -205,7 +205,7 @@ COMMAND_HELP = {
         "Report case, field and order changes without values; strict exit fails "
         "on any difference."
     ),
-    "shard-suite": "Split a suite into one round-robin shard.",
+    "shard-suite": "Select one shard by round robin or by response group.",
     "select-outcomes": "Select matched, mismatched, passed or failed cases into a new suite.",
     "deduplicate-suite": "Keep the first case of each identical response and expectation.",
     "audit-assertions": (
@@ -237,6 +237,11 @@ def add_operation_parsers(subparsers: Any) -> None:
                               help="retry an import, skipping only identical cases with the same ID")
             mode.add_argument("--apply-expectations", action="store_true",
                               help="update verdicts and supplied rule expectations for unchanged existing responses")
+            mode.add_argument("--restore-order", action="append", metavar="SOURCE",
+                              help="restore source suite order and check complete unchanged response coverage")
+        if name == "shard-suite":
+            parser.add_argument("--group-responses", action="store_true",
+                                help="keep equal responses together, balancing by group size")
         if name == "inspect-suite":
             parser.add_argument("--explain-conflicts", action="store_true",
                                 help="show which cases disagree on each rule, verdict or impossible pass")
@@ -282,7 +287,11 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "shard-suite":
+        return function(*inputs, group_responses=arguments.group_responses)
     if arguments.command == "merge-suites":
+        if arguments.restore_order is not None:
+            return function(*inputs, restore_order=load(arguments.restore_order))
         return function(*inputs, skip_identical=arguments.skip_identical,
                         apply_expectations=arguments.apply_expectations)
     if arguments.command == "inspect-suite":
