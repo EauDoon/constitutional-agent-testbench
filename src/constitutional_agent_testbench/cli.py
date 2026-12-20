@@ -159,6 +159,8 @@ def _build_parser() -> argparse.ArgumentParser:
                                         help="compare observed rule reasons against this earlier suite")
             command_parser.add_argument("--fail-on-loss", action="store_true",
                                         help="return 1 for previously observed reasons absent now")
+            command_parser.add_argument("--restore-distinct", action="append", type=int, metavar="N",
+                                        help="with --restore-lost, recover up to N baseline responses per rule reason")
             command_parser.add_argument("--restore-lost", action="store_true",
                                         help="emit an executable suite with prior cases covering lost reasons")
             command_parser.add_argument(
@@ -504,6 +506,10 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             parsed.baseline = parsed.baseline[0]
         elif parsed.restore_lost or parsed.fail_on_loss:
             raise CliUsageError("Coverage recovery and loss checks require --baseline.")
+        if parsed.restore_distinct is not None:
+            if not parsed.restore_lost or len(parsed.restore_distinct) != 1:
+                raise CliUsageError("Supply --restore-distinct once with --restore-lost.")
+            parsed.restore_distinct = parsed.restore_distinct[0]
         if parsed.restore_lost and (parsed.fail_on_loss or parsed.strict_exit or parsed.strict_reasons
                                     or parsed.min_distinct is not None):
             raise CliUsageError("Run coverage gates separately from --restore-lost.")
@@ -737,7 +743,7 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
             return suite_coverage(policy, suite, min_distinct=arguments.min_distinct)
         previous = _load_json_argument(arguments.baseline)
         if arguments.restore_lost:
-            return restore_coverage(policy, suite, previous)
+            return restore_coverage(policy, suite, previous, restore_distinct=arguments.restore_distinct)
         return compare_coverage(policy, suite, previous, min_distinct=arguments.min_distinct)
     if arguments.command == "compare-policies":
         return compare_policies(policy, _load_json_argument(arguments.candidate),

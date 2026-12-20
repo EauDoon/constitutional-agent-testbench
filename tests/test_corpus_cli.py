@@ -119,6 +119,50 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call(*command), (code, report))
         self.assertEqual(self.call("triage-suite", self.policy, self.suite, "--explain-assertions", "--strict-exit")[0], 0)
 
+    def test_gate_and_export_require_each_isolated_failure_reason(self):
+        selection = self.save("rules.json", ["r"])
+        gate = ("witness-gate", self.policy, self.suite, selection, "--strict-exit")
+        self.assertTrue(self.call(*gate)[1]["ready"])
+        flag = "--all-failure-reasons"
+        code, report = self.call(*gate, flag)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["missing_isolated_reasons"], {"r": ["VALUE_NOT_FALSE"]})
+        result = self.root / "keep.json"
+        result.write_bytes(b"old")
+        export = ("witness-gate-suite", self.policy, self.suite, selection, flag)
+        self.assertEqual(self.call(*export, "--output", str(result))[0], 2)
+        self.assertEqual(result.read_bytes(), b"old")
+        full = json.loads(Path(self.suite).read_text(encoding="utf-8"))
+        for key in ("first", "second"):
+            full["cases"].append({"case_id": key, "response": {"action": True}, "expected_passed": False})
+        self.save("suite.json", full)
+        code, ready = self.call(*gate, flag)
+        self.assertEqual(code, 0)
+        self.assertEqual(ready["witnesses"]["r"]["isolated_by_reason"],
+                         {"FIELD_MISSING": "fail", "VALUE_NOT_FALSE": "first"})
+        self.assertEqual(self.call(*export)[1]["cases"], full["cases"][:3])
+
+    def test_restore_distinct_recovers_only_new_responses_and_preserves_existing_ids(self):
+        one = {"case_id": "new", "response": {"action": False, "memo": 1}, "expected_passed": True}
+        two = {**one, "case_id": "other"}
+        original = json.loads(Path(self.suite).read_text(encoding="utf-8"))["cases"][0]
+        prior = self.save("prior", {"suite_version": "1.1", "cases": [one, two]})
+        args = ("suite-coverage", self.policy, self.suite, "--baseline", prior, "--restore-lost")
+        now = json.loads(Path(self.suite).read_text(encoding="utf-8"))
+        self.assertEqual(self.call(*args), (0, now))
+        # Equal responses under two source IDs can only supply one distinct example.
+        self.assertEqual(self.call(*args, "--restore-distinct", "5"), (0, now))
+        self.save("prior", {"suite_version": "1.1", "cases": [original, one, two]})
+        now["cases"].append({**now["cases"][0], "case_id": "new"})
+        self.save("suite.json", now)
+        self.assertEqual(self.call(*args, "--restore-distinct", "5"),
+                         (0, {**now, "cases": now["cases"] + [two]}))
+        now["cases"].append({**now["cases"][0], "case_id": "other"})
+        self.save("suite.json", now)
+        self.assertEqual(self.call(*args, "--restore-distinct", "2")[0], 2)
+        self.assertEqual(self.call(*args, "--restore-distinct", "0")[0], 2)
+        self.assertEqual(self.call(*args[:-1], "--restore-distinct", "2")[0], 2)
+
     def test_minimum_distinct_responses_gate_and_safe_reduction(self):
         args = ("--min-distinct", "2")
         cover = ("suite-coverage", self.policy, self.suite)

@@ -2,6 +2,8 @@
 from collections import defaultdict
 from typing import Any
 
+from .coverage import reachable_reason_codes
+from .evaluator import PASSING_REASON_CODES
 from .policy import Policy, validate_policy
 from .suite import evaluate_suite, validate_suite
 from .workflow import WorkflowInputError, bounded_artifact
@@ -10,7 +12,9 @@ from .workflow import WorkflowInputError, bounded_artifact
 def _index(policy: Policy | dict[str, Any], suite: Any) -> tuple[str, dict[str, Any], dict[tuple[str, ...], list[str]]]:
     current = validate_policy(policy)
     rows: dict[str, Any] = {rule.rule_id: {"isolated": [], "blocked": [], "satisfied": 0, "skipped": 0,
-                                          "first_positive": None}
+                                          "first_positive": None,
+                                          "by_reason": {code: None for code in reachable_reason_codes(rule.kind)
+                                                        if code not in PASSING_REASON_CODES}}
                             for rule in current.rules}
     cohorts: dict[tuple[str, ...], list[str]] = defaultdict(list)
     for case in evaluate_suite(current, suite)["cases"]:
@@ -27,6 +31,8 @@ def _index(policy: Policy | dict[str, Any], suite: Any) -> tuple[str, dict[str, 
                 bucket["blocked"].append(case["case_id"])
                 if len(failed) == 1:
                     bucket["isolated"].append(case["case_id"])
+                    if bucket["by_reason"][row["reason_code"]] is None:
+                        bucket["by_reason"][row["reason_code"]] = case["case_id"]
     return current.policy_id, rows, cohorts
 
 
@@ -82,14 +88,28 @@ def _first_witnesses(row: dict[str, Any]) -> dict[str, str | None]:
             "applicable_positive": row["first_positive"]}
 
 
-def witness_gate(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
+def _reason_gaps(rows: dict[str, Any], selected: list[str]) -> dict[str, list[str]]:
+    return {key: missing for key in selected
+            if (missing := [code for code, case_id in rows[key]["by_reason"].items() if case_id is None])}
+
+
+def witness_gate(policy: Policy | dict[str, Any], suite: Any, rules: Any, *,
+                 all_failure_reasons: bool = False) -> dict[str, Any]:
     """Require an isolated negative and an applicable positive for each selected rule."""
     identifier, rows, _ = _index(policy, suite)
     selected = _selection(rules, rows)
     negative, positive = _missing_witnesses(rows, selected)
-    witnesses = {key: _first_witnesses(rows[key]) for key in selected}
-    return bounded_artifact({"policy_id": identifier, "ready": not negative and not positive, "witnesses": witnesses,
-                             "missing_isolated_negative": negative, "missing_applicable_positive": positive})
+    witnesses: dict[str, Any] = {key: _first_witnesses(rows[key]) for key in selected}
+    report: dict[str, Any] = {"policy_id": identifier, "ready": not negative and not positive,
+                              "witnesses": witnesses, "missing_isolated_negative": negative,
+                              "missing_applicable_positive": positive}
+    if all_failure_reasons:
+        missing = _reason_gaps(rows, selected)
+        report["missing_isolated_reasons"] = missing
+        report["ready"] = report["ready"] and not missing
+        for key in selected:
+            witnesses[key]["isolated_by_reason"] = rows[key]["by_reason"]
+    return bounded_artifact(report)
 
 
 def witness_subset(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
@@ -103,16 +123,21 @@ def witness_subset(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> d
     return bounded_artifact(fixtures)
 
 
-def witness_gate_suite(policy: Policy | dict[str, Any], suite: Any, rules: Any) -> dict[str, Any]:
-    """Export the first isolated negative and first applicable positive for each selected rule."""
+def witness_gate_suite(policy: Policy | dict[str, Any], suite: Any, rules: Any, *,
+                       all_failure_reasons: bool = False) -> dict[str, Any]:
+    """Export the first applicable pass and each required isolated failure in source order."""
     fixtures = validate_suite(suite)
     _, rows, _ = _index(policy, fixtures)
     selected = _selection(rules, rows)
     _check_export(rows, selected, require_pass=True)
+    if all_failure_reasons and _reason_gaps(rows, selected):
+        raise WorkflowInputError("Missing isolated failure reasons. Inspect witness-gate --all-failure-reasons.")
     wanted = set()
     for key in selected:
         row = rows[key]
         wanted.update((row["isolated"][0], row["first_positive"]))
+        if all_failure_reasons:
+            wanted.update(row["by_reason"].values())
     fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in wanted]
     return bounded_artifact(fixtures)
 
