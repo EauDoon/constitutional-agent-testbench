@@ -4,6 +4,7 @@ from typing import Any
 from .suite import MAX_SUITE_CASES, evaluate_suite, validate_suite, SuiteInputError
 from .workflow import bounded_artifact, WorkflowInputError
 from .policy import Policy, validate_policy
+from .coverage import _observations, _response_ids
 
 
 def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
@@ -84,7 +85,36 @@ def select_changes(suite: Any, incoming: Any) -> dict[str, Any]:
     return select_suite(incoming, identifiers)
 
 
-def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnesses: bool = False) -> dict[str, Any]:
+def _retain_distinct(fixtures: dict[str, Any], report: dict[str, Any], retained: set[int], minimum: int) -> None:
+    """Supplement mandatory mismatches with examples covering the most outstanding pairs."""
+    identities = _response_ids(fixtures, minimum)
+    if minimum == 1:
+        return  # The existing reduction already covers each observed pair.
+    pairs = [_observations(case) for case in report["cases"]]
+    needed: dict[tuple[str, str], set[int]] = {pair: set() for group in pairs for pair in group}
+
+    def record(index: int) -> None:
+        for pair in pairs[index]:
+            if pair in needed:
+                needed[pair].add(identities[index])
+                if len(needed[pair]) >= minimum:
+                    del needed[pair]
+
+    def gain(index: int) -> int:
+        return sum(pair in needed and identities[index] not in needed[pair] for pair in pairs[index])
+
+    for index in retained:
+        record(index)
+    while needed:
+        chosen = max(range(len(pairs)), key=gain)
+        if not gain(chosen):
+            raise WorkflowInputError("Requested distinct responses unavailable. Review suite-coverage first.")
+        retained.add(chosen)
+        record(chosen)
+
+
+def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnesses: bool = False,
+                 min_distinct: int | None = None) -> dict[str, Any]:
     """Greedily retain observed rule/reason coverage and every mismatching fixture."""
     current = validate_policy(policy)
     fixtures = validate_suite(suite)
@@ -106,6 +136,8 @@ def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnes
         signatures.append(signature)
         if not case["matches_expectation"]:
             retained.add(index)
+    if min_distinct is not None:
+        _retain_distinct(fixtures, report, retained, min_distinct)
     uncovered = set().union(*signatures)
     for index in retained:
         uncovered -= signatures[index]
