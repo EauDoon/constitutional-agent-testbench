@@ -66,6 +66,22 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call(*command), (code, report))
         self.assertEqual(self.call("triage-suite", self.policy, self.suite, "--explain-assertions", "--strict-exit")[0], 0)
 
+    def test_minimum_distinct_responses_gate_and_safe_reduction(self):
+        args = ("--min-distinct", "2")
+        cover = ("suite-coverage", self.policy, self.suite)
+        code, data = self.call(*cover, *args, "--strict-exit")
+        self.assertEqual(code, 1)
+        self.assertEqual(data["rules"][0]["distinct_reason_counts"], {"FIELD_MISSING": 1, "RULE_SATISFIED": 1})
+        self.assertEqual(self.call(*cover, *args, *args)[0], 2)
+        self.assertEqual(self.call(*cover, *args, "--baseline", self.suite, "--restore-lost")[0], 2)
+        target = self.root / "reviewed.json"
+        target.write_bytes(b"reviewed")
+        reduction = ("reduce-suite", self.policy, self.suite, "--output", str(target))
+        self.assertEqual(self.call(*reduction, *args)[0], 2)
+        self.assertEqual(target.read_bytes(), b"reviewed")
+        self.assertEqual(self.call(*reduction, "--min-distinct", "1")[0], 0)
+        self.assertEqual(json.loads(target.read_text()), json.loads(Path(self.suite).read_text()))
+
     def test_reduction_preserves_isolation_without_retaining_every_case(self):
         policy = self.save("pair.json", {"schema_version": "1.0", "policy_id": "pair",
             "rules": [{"rule_id": key, "kind": "false", "path": key} for key in ("x", "y")]})

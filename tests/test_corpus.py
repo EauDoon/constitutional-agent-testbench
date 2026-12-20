@@ -53,6 +53,31 @@ class InspectionTests(unittest.TestCase):
 
 
 class CurationTests(unittest.TestCase):
+    def test_distinct_examples_keep_mismatches_and_do_not_count_duplicate_ids(self):
+        raw = suite()
+        source = copy.deepcopy(raw["cases"])
+        for case in source:
+            raw["cases"].append(dict(case, case_id="copy-" + case["case_id"]))
+        gaps = suite_coverage(policy(), raw, min_distinct=2)["underrepresented_reasons"]
+        self.assertEqual([row["shortfall"] for row in gaps], [1, 1, 1])
+        with self.assertRaises(WorkflowInputError):
+            reduce_suite(policy(), raw, min_distinct=2)
+        for case in source:
+            raw["cases"].append(dict(case, case_id="second-" + case["case_id"],
+                                     response=dict(case["response"], note=True)))
+        raw["cases"][3]["expected_passed"] = False
+        original = copy.deepcopy(raw)
+        reduced = reduce_suite(policy(), raw, min_distinct=2, preserve_witnesses=True)
+        self.assertIn(raw["cases"][3], reduced["cases"])
+        self.assertEqual(len(reduced["cases"]), 6)
+        self.assertEqual(suite_coverage(policy(), reduced, min_distinct=2)["underrepresented_reasons"], [])
+        self.assertEqual(reduce_suite(policy(), raw, min_distinct=1), reduce_suite(policy(), raw))
+        self.assertEqual(raw, original)
+        for minimum in (False, 0, 257, 1.5):
+            for action in (suite_coverage, reduce_suite):
+                with self.assertRaises(WorkflowInputError):
+                    action(policy(), raw, min_distinct=minimum)
+
     def test_reduction_retains_explicit_assertion_coverage(self):
         raw = suite()
         raw["suite_version"] = "1.1"

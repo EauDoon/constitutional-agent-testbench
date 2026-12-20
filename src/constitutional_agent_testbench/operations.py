@@ -247,6 +247,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--explain-assertions", action="store_true",
                                 help="pair each mismatched assertion with its observed result or null for absent rules")
         if name == "reduce-suite":
+            parser.add_argument("--min-distinct", action="append", type=int, metavar="N",
+                                help="retain at least N distinct responses for each observed rule and reason")
             parser.add_argument("--preserve-witnesses", action="store_true",
                                 help="also retain an isolated failure for each rule that has one")
         if name in ("migration-expectations", "select-regressions"):
@@ -290,7 +292,7 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
     if arguments.command == "triage-suite":
         return function(*inputs, explain_assertions=arguments.explain_assertions)
     if arguments.command == "reduce-suite":
-        return function(*inputs, preserve_witnesses=arguments.preserve_witnesses)
+        return function(*inputs, preserve_witnesses=arguments.preserve_witnesses, min_distinct=arguments.min_distinct)
     if arguments.command in ("migration-expectations", "select-regressions"):
         return function(*inputs, by_assertion=arguments.by_assertion)
     if arguments.command == "compare-witness-gates":

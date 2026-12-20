@@ -183,6 +183,28 @@ listed code is reachable for every valid rule. The report adds
 returns 1 when any rule has such a gap, a stricter gate than `--strict-exit`;
 with both flags, either gap returns 1.
 
+Two case IDs can exercise the same response. Check how many distinct responses
+support each observed rule and reason before trimming a suite.
+
+```sh
+constitutional-agent-testbench suite-coverage policy.json current.json --min-distinct 2
+constitutional-agent-testbench reduce-suite policy.json current.json --min-distinct 2 --output reduced.json
+```
+
+Coverage reports `distinct_reason_counts` per rule and exits 1 if
+`underrepresented_reasons` lists any shortfalls. Object key order, case IDs
+and expectations do not distinguish responses. Any difference in the canonical
+response counts, including fields outside the rule. These counts measure
+fixture variety only. Add `--strict-reasons` to check missing reasons as well.
+With `--baseline`, the minimum applies to the current suite. Run restoration
+separately.
+
+Reduction keeps every mismatch, then chooses responses covering the most
+remaining shortfalls before retaining any further evidence required by the
+usual reduction. The minimum is 1 to 256. An unattainable request exits 2
+and leaves the output untouched. Use `--preserve-witnesses` to keep isolated
+failures too.
+
 To check a suite edit when the previous suite already had gaps, keep the policy
 fixed and compare observed rule and reason pairs.
 
@@ -266,7 +288,7 @@ With `--strict-exit`, exit 1 means:
 | `lint-policy` | A conflict was found; duplicate-only findings do not fail. |
 | `explain` | The response failed at least one rule. |
 | `run-suite` | At least one expected verdict or per-rule assertion did not match. |
-| `suite-coverage` | With `--fail-on-loss`, an observed rule and reason pair was lost. With `--strict-exit`, at least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
+| `suite-coverage` | With `--min-distinct`, an observed reason has too few distinct responses. With `--fail-on-loss`, an observed rule and reason pair was lost. With `--strict-exit`, at least one rule lacks an observed pass or fail. With `--strict-reasons` instead or as well: at least one rule never produced a reason code its kind can emit. |
 | `compare-policies` | At least one fixture verdict or rule result changed. Definition-only changes may still exit 0. |
 | `handoff-locate` | A committed component has no matching backup copy, or a reconstructed profile fails native replay. |
 | `handoff-audit` | A named native component is absent, unreadable, or mismatched, or a complete group failed native replay. |

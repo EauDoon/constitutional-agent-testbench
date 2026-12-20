@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Count distinct responses per observed rule and reason with `suite-coverage --min-distinct` and retain a requested number of examples during `reduce-suite`.
+
 - Compare observed reasons against an earlier suite, fail on new coverage losses, or restore missing coverage from original cases.
 
 - Retry overlapping imports with `merge-suites --skip-identical` or apply a reviewed subset with `--apply-expectations`.
