@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Require independent cases per failure reason and export them with applicable passes.
+- Restore distinct response coverage up to a requested depth from an earlier suite.
 - Capture only named rule assertions and retain existing expectations for other rules.
 - Select cases for replay by a single rule's result or assertion mismatch.
 
