@@ -36,6 +36,33 @@ class CorpusCliTests(unittest.TestCase):
             code = main(list(arguments))
         return code, json.loads(out.getvalue() or err.getvalue())
 
+    def test_shard_groups_canonical_responses_before_balancing_in_source_order(self):
+        rows = [{"case_id": key, "response": {"n": n, "ok": True}, "expected_passed": key != "d"}
+                for key, n in zip("abcdef", (1, 2, 3, 1, 2, 1))]
+        rows[3]["response"] = {"ok": True, "n": 1}
+        path = self.save("source", {"suite_version": "1.1", "cases": rows})
+        for index, expected in enumerate(("adf", "bce")):
+            args = ("shard-suite", path, "-", "--group-responses")
+            code, result = self.call(*args, stdin=json.dumps({"index": index, "count": 2}))
+            self.assertEqual(code, 0)
+            self.assertEqual(result["cases"], [row for row in rows if row["case_id"] in expected])
+        self.assertEqual(self.call(*args, stdin='{"index": 0, "count": 4}')[0], 2)
+
+    def test_restore_order_preserves_reviews_and_requires_complete_unchanged_inputs(self):
+        source = json.loads(Path(self.suite).read_text())
+        first, last = source["cases"]
+        updated = dict(first, expected_passed=False)
+        right = self.save("right", dict(source, cases=[updated]))
+        left = self.save("left", dict(source, cases=[last]))
+        command = ("merge-suites", left, right, "--restore-order")
+        self.assertEqual(self.call(*command, self.suite), (0, dict(source, cases=[updated, last])))
+        for wrong in (None, dict(source, cases=[first]), dict(source, cases=[first, dict(last, case_id="x")]),
+                      dict(source, cases=[dict(first, response={"action": 0}), last])):
+            self.assertEqual(self.call(*command, "-", stdin=json.dumps(wrong))[0], 2)
+        for extra in (("--restore-order", self.suite), ("--output", self.suite), ("--apply-expectations",)):
+            self.assertEqual(self.call(*command, self.suite, *extra)[0], 2)
+        self.assertEqual(json.loads(Path(self.suite).read_text()), source)
+
     def test_export_and_replay_workflow_and_strict_regression(self):
         bundle = str(self.root / "bundle.json")
         self.assertEqual(self.call("create-replay", self.policy, self.suite, "--output", bundle),

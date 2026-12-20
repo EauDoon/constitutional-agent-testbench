@@ -208,6 +208,24 @@ zero-based; count cannot exceed case count. Every source case belongs to exactly
 one shard, and each shard is an executable nonempty suite. Partitioning depends
 on corpus order, so use the same corpus revision and count for every job.
 
+Add `--group-responses` on every job to keep equal responses with one reviewer.
+This lets `inspect-suite` catch conflicting expectations even when JSON object
+keys appear in different orders. The largest groups go first to the lightest
+shard. Ties use first appearance and then the lowest shard index. Each shard
+keeps source order. The count cannot exceed the number of distinct responses.
+
+To recover the original case order after separate reviews, use
+
+```sh
+constitutional-agent-testbench merge-suites second.json first.json --restore-order suite.json --output reviewed.json
+```
+
+For more than two shards, append the others with ordinary `merge-suites`
+and supply the reference only on the final merge. Every source ID must occur
+exactly once with the same response and suite version. Reviewed verdicts and
+rule assertions come from the shards. Inspect the result for consistency.
+A changed response or incomplete review leaves the output untouched.
+
 
 ## Extract a regression cohort
 
