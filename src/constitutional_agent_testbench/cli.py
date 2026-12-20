@@ -153,6 +153,8 @@ def _build_parser() -> argparse.ArgumentParser:
             command_parser.add_argument("--strict-exit", action="store_true",
                                         help="return 1 when the command's stated condition fails")
         if name == "suite-coverage":
+            command_parser.add_argument("--min-distinct", action="append", type=int, metavar="N",
+                                        help="return 1 for observed reasons with fewer than N distinct responses")
             command_parser.add_argument("--baseline", action="append", metavar="SUITE",
                                         help="compare observed rule reasons against this earlier suite")
             command_parser.add_argument("--fail-on-loss", action="store_true",
@@ -483,6 +485,10 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             "Unknown option or extra argument. Use --help to inspect usage."
         )
     parsed = _build_parser().parse_args(argv)
+    if parsed.command in ("suite-coverage", "reduce-suite") and parsed.min_distinct is not None:
+        if len(parsed.min_distinct) != 1:
+            raise CliUsageError("Supply --min-distinct only once.")
+        parsed.min_distinct = parsed.min_distinct[0]
     if parsed.command == "suite-coverage":
         if parsed.baseline:
             if len(parsed.baseline) != 1:
@@ -490,7 +496,8 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             parsed.baseline = parsed.baseline[0]
         elif parsed.restore_lost or parsed.fail_on_loss:
             raise CliUsageError("Coverage recovery and loss checks require --baseline.")
-        if parsed.restore_lost and (parsed.fail_on_loss or parsed.strict_exit or parsed.strict_reasons):
+        if parsed.restore_lost and (parsed.fail_on_loss or parsed.strict_exit or parsed.strict_reasons
+                                    or parsed.min_distinct is not None):
             raise CliUsageError("Run coverage gates separately from --restore-lost.")
     return parsed
 
@@ -716,11 +723,11 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
     if arguments.command == "suite-coverage":
         suite = _load_json_argument(arguments.suite)
         if arguments.baseline is None:
-            return suite_coverage(policy, suite)
+            return suite_coverage(policy, suite, min_distinct=arguments.min_distinct)
         previous = _load_json_argument(arguments.baseline)
         if arguments.restore_lost:
             return restore_coverage(policy, suite, previous)
-        return compare_coverage(policy, suite, previous)
+        return compare_coverage(policy, suite, previous, min_distinct=arguments.min_distinct)
     if arguments.command == "compare-policies":
         return compare_policies(policy, _load_json_argument(arguments.candidate),
                                 _load_json_argument(arguments.suite))
@@ -789,6 +796,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         })
         return 2
 
+    if arguments.command == "suite-coverage" and arguments.min_distinct is not None and result["underrepresented_reasons"]:
+        return 1
     if arguments.command == "suite-coverage" and arguments.fail_on_loss and result["lost_reasons"]:
         return 1
     if arguments.command == "suite-coverage" and (arguments.strict_exit or arguments.strict_reasons):
