@@ -406,6 +406,25 @@ When repairing an incomplete suite, check `gained_isolated_negative` and `gained
 
 Inspect `witness_changes` when a revision stays ready but a different fixture now supplies the evidence. For each retained selection whose first witnesses changed, `before` and `after` give the same `isolated_negative` and `applicable_positive` case IDs as separate `witness-gate` calls. A missing side is `null`. The map omits unchanged pairs and removed rules. Replacing a witness alone keeps the comparison passing.
 
+A missing field can be an isolated failure even when no case tests the wrong value on its own.
+Add `--all-failure-reasons` to `witness-gate` and `witness-gate-suite` to cover each way a selected rule can fail.
+The gate reports the first independent case for each reason in `isolated_by_reason` and lists gaps in
+`missing_isolated_reasons`. Use `--strict-exit` to exit 1 on gaps. A guard skip cannot supply an applicable pass.
+A complete export includes the first applicable pass and the first independent failure per reason in source order.
+Incomplete exports exit 2 before writing.
+
+To restore variety after a suite shrinks, run
+
+```sh
+constitutional-agent-testbench suite-coverage policy.json current.json --baseline prior.json --restore-lost --restore-distinct 2 --output repaired.json
+```
+
+This targets two distinct responses per baseline rule and reason, or the earlier count when it was smaller.
+Copies with different IDs count once. Current responses count toward the goal. The command prefers available
+prior cases that fill the most gaps and breaks ties by source order. It appends the selected originals
+in source order and preserves current IDs and expectations. If occupied IDs prevent recovery, the destination
+stays unchanged. Use `--min-distinct` separately for an absolute floor.
+
 To check all selected rules in one report, pass `--include-witnesses` to `compare-witness-gates` or `include_witnesses=True` to `compare_witness_gates`. The extra `witnesses` map includes unchanged pairs. A removed rule keeps its `before` IDs and has `after: null`. For a rule that still exists, only the missing witness fields are `null`. This option leaves `witness_changes` and both exit checks unchanged.
 
 Strict mode exits 1 for any of those losses. An existing gap on both sides can yield `retained_witnesses: true` and `candidate_ready: false`. Add `--require-ready` to the comparison to return 1 whenever the candidate lacks either witness for any selected rule, including a pre-existing gap or a removed rule. The comparison report stays the same. With both flags, either failure returns 1. Invalid inputs still return 2. The original `compare-witnesses` command still compares isolated failure IDs across all rules.

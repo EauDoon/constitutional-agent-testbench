@@ -265,6 +265,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         if name in ("migration-expectations", "select-regressions"):
             parser.add_argument("--by-assertion", action="store_true",
                                 help="consider verdict and rule assertion changes even within mismatched cases")
+        if name in ("witness-gate", "witness-gate-suite"):
+            parser.add_argument("--all-failure-reasons", action="store_true",
+                                help="require isolated cases for every failure reason of each selected rule")
         if name == "compare-witness-gates":
             parser.add_argument("--include-witnesses", action="store_true",
                                 help="include first witness case IDs for every selected rule in both revisions")
@@ -314,6 +317,8 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
         return function(*inputs, preserve_witnesses=arguments.preserve_witnesses, min_distinct=arguments.min_distinct)
     if arguments.command in ("migration-expectations", "select-regressions"):
         return function(*inputs, by_assertion=arguments.by_assertion)
+    if arguments.command in ("witness-gate", "witness-gate-suite"):
+        return function(*inputs, all_failure_reasons=arguments.all_failure_reasons)
     if arguments.command == "compare-witness-gates":
         return function(*inputs, include_witnesses=arguments.include_witnesses)
     if arguments.command in ("handoff-locate", "handoff-recover"):

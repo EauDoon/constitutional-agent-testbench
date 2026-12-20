@@ -101,7 +101,44 @@ def compare_coverage(policy: Policy, suite: Any, previous: Any, *,
     return {**current, "lost_reasons": ordered(before - after), "gained_reasons": ordered(after - before)}
 
 
-def restore_coverage(policy: Policy, suite: Any, previous: Any) -> dict[str, Any]:
+def _diversity_repair(current: dict[str, Any], prior: dict[str, Any], after: dict[str, Any],
+                      before: dict[str, Any], minimum: int) -> list[int]:
+    """Select prior cases with new response identities, capping goals at baseline coverage."""
+    ids = _response_ids({"cases": current["cases"] + prior["cases"]}, minimum)
+    split = len(current["cases"])
+    occupied = {case["case_id"] for case in current["cases"]}
+    seen: dict[tuple[str, str], set[int]] = {}
+    original: dict[tuple[str, str], set[int]] = {}
+    available = {}
+    for index, case in enumerate(after["cases"]):
+        for pair in _observations(case):
+            seen.setdefault(pair, set()).add(ids[index])
+    for index, case in enumerate(before["cases"]):
+        pairs = _observations(case)
+        for pair in pairs:
+            original.setdefault(pair, set()).add(ids[split + index])
+        if case["case_id"] not in occupied:
+            available[index] = pairs
+    goal = {pair: min(minimum, len(values)) for pair, values in original.items()}
+    needed = {pair for pair in goal if len(seen.setdefault(pair, set())) < goal[pair]}
+    selected = []
+    while needed:
+        def gain(i: int) -> int:
+            return sum(ids[split + i] not in seen[pair] for pair in available[i] & needed)
+
+        index = max(available, key=gain, default=None)
+        if index is None or not gain(index):
+            raise WorkflowInputError("Distinct coverage needs prior case IDs already in use.")
+        for pair in available.pop(index) & needed:
+            seen[pair].add(ids[split + index])
+            if len(seen[pair]) == goal[pair]:
+                needed.remove(pair)
+        selected.append(index)
+    return sorted(selected)
+
+
+def restore_coverage(policy: Policy, suite: Any, previous: Any, *,
+                     restore_distinct: int | None = None) -> dict[str, Any]:
     """Append original cases without overwriting current IDs or changing expectations."""
     current, prior = validate_suite(suite), validate_suite(previous)
     if current["suite_version"] != prior["suite_version"]:
@@ -109,6 +146,10 @@ def restore_coverage(policy: Policy, suite: Any, previous: Any) -> dict[str, Any
     after, before = evaluate_suite(policy, current), evaluate_suite(policy, prior)
     if not (after["matches_expectations"] and before["matches_expectations"]):
         raise WorkflowInputError("Coverage restoration requires matching expectations in both suites.")
+    if restore_distinct is not None:
+        chosen = _diversity_repair(current, prior, after, before, restore_distinct)
+        current["cases"].extend(prior["cases"][i] for i in chosen)
+        return bounded_artifact(validate_suite(current))
     missing = _observed(before) - _observed(after)
     occupied = {case["case_id"] for case in current["cases"]}
     available = {i: _observations(case) for i, case in enumerate(before["cases"])
