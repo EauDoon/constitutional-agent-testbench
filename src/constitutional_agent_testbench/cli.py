@@ -485,6 +485,10 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
             "Unknown option or extra argument. Use --help to inspect usage."
         )
     parsed = _build_parser().parse_args(argv)
+    if parsed.command == "select-outcomes" and parsed.rule is not None:
+        if len(parsed.rule) != 1:
+            raise CliUsageError("Supply --rule only once for select-outcomes.")
+        parsed.rule = parsed.rule[0]
     if parsed.command == "merge-suites" and parsed.restore_order is not None:
         if len(parsed.restore_order) != 1:
             raise CliUsageError("Supply --restore-order only once.")

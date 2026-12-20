@@ -239,6 +239,12 @@ def add_operation_parsers(subparsers: Any) -> None:
                               help="update verdicts and supplied rule expectations for unchanged existing responses")
             mode.add_argument("--restore-order", action="append", metavar="SOURCE",
                               help="restore source suite order and check complete unchanged response coverage")
+        if name == "capture-assertions":
+            parser.add_argument("--rule", action="append", metavar="ID",
+                                help="capture this rule while retaining other assertions, repeat for distinct rules")
+        if name == "select-outcomes":
+            parser.add_argument("--rule", action="append", metavar="ID",
+                                help="select by one rule, excluding unasserted cases from matched and mismatched")
         if name == "shard-suite":
             parser.add_argument("--group-responses", action="store_true",
                                 help="keep equal responses together, balancing by group size")
@@ -287,6 +293,10 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
+    if arguments.command == "capture-assertions":
+        return function(*inputs, rules=arguments.rule)
+    if arguments.command == "select-outcomes":
+        return function(*inputs, rule=arguments.rule)
     if arguments.command == "shard-suite":
         return function(*inputs, group_responses=arguments.group_responses)
     if arguments.command == "merge-suites":
