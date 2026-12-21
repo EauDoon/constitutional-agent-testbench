@@ -10,7 +10,7 @@ from .witness import (
     witness_gate_suite, witness_map, witness_subset,
 )
 from .inspection import inspect_policy, inspect_suite
-from .curation import merge_suites, select_suite, select_changes, select_conflicts, reduce_suite
+from .curation import select_unasserted, merge_suites, select_suite, select_changes, select_conflicts, reduce_suite
 from .triage import triage_suite
 from .corpus_receipt import create_suite_receipt, verify_suite_receipt
 from .replay import create_replay_bundle, replay_bundle
@@ -27,6 +27,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], Callable[..., Any], str | None]] = {"
 COMMANDS["inspect-suite"] = (("suite",), inspect_suite, "consistent_expectations")
 COMMANDS["merge-suites"] = (("suite", "incoming"), merge_suites, None)
 COMMANDS["select-regressions"] = (("policy", "candidate", "suite"), select_regressions, None)
+COMMANDS["select-unasserted"] = (("policy", "suite"), select_unasserted, None)
 COMMANDS["select-conflicts"] = (("suite",), select_conflicts, None)
 COMMANDS["select-changes"] = (("suite", "incoming"), select_changes, None)
 COMMANDS["select-suite"] = (("suite", "selection"), select_suite, None)
@@ -220,7 +221,8 @@ COMMAND_HELP = {
         "Run lint, consistency, assertion and regression preflight; strict exit "
         "requires all four."
     ),
-    "import-responses": "Import a response array with an explicit expected-verdict array.",
+    "import-responses": "Import responses with verdicts supplied by position or by ID.",
+    "select-unasserted": "Export fixtures missing at least one selected rule assertion.",
 }
 
 
@@ -239,6 +241,12 @@ def add_operation_parsers(subparsers: Any) -> None:
                               help="update verdicts and supplied rule expectations for unchanged existing responses")
             mode.add_argument("--restore-order", action="append", metavar="SOURCE",
                               help="restore source suite order and check complete unchanged response coverage")
+        if name == "import-responses":
+            parser.add_argument("--id-field", action="append", metavar="KEY",
+                                help="use this top-level string field to join verdicts by ID")
+        if name == "select-unasserted":
+            parser.add_argument("--rule", action="append", metavar="ID",
+                                help="check this rule for missing assertions, repeat to check several")
         if name == "capture-assertions":
             parser.add_argument("--rule", action="append", metavar="ID",
                                 help="capture this rule while retaining other assertions, repeat for distinct rules")
@@ -310,7 +318,12 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
-    if arguments.command == "capture-assertions":
+    if arguments.command == "import-responses" and arguments.id_field is not None:
+        if len(arguments.id_field) != 1:
+            from .workflow import WorkflowInputError
+            raise WorkflowInputError("Supply one ID field for the response batch.")
+        return function(*inputs, id_field=arguments.id_field[0])
+    if arguments.command in ("capture-assertions", "select-unasserted"):
         return function(*inputs, rules=arguments.rule)
     if arguments.command == "select-outcomes":
         return function(*inputs, rule=arguments.rule)

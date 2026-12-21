@@ -312,10 +312,50 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertTrue(result["no_new_mismatches"])
         self.assertEqual(result["assertion_changes"][0]["verdict_change"], "recovery")
 
+    def test_keyed_import_preserves_response_order_and_refuses_ambiguous_labels(self):
+        responses = [{"ticket": "b", "n": 2}, {"ticket": "a", "n": 1}]
+        output = self.root / "prior.json"
+        def run(rows, labels, *args):
+            return self.call("import-responses", self.save("rows", rows), "-", "--id-field", "ticket",
+                             "--output", str(output), *args, stdin=json.dumps(labels))[0]
+        verdicts = {"a": True, "b": False}
+        for rows in (responses, responses[::-1]):
+            self.assertEqual(run(rows, verdicts), 0)
+            result = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(result["cases"], [dict(case_id=r["ticket"], response=r,
+                                                    expected_passed=verdicts[r["ticket"]]) for r in rows])
+        prior = output.read_bytes()
+        for rows, labels in [(responses, {"a": True, "c": False}), (responses, dict(verdicts, c=True)),
+                             (responses, {"a": 1, "b": False}), ([{}, {}], verdicts),
+                             (responses[:1] * 2, {"b": False}), (responses, [True, False])]:
+            self.assertEqual(run(rows, labels), 2)
+            self.assertEqual(output.read_bytes(), prior)
+        self.assertEqual(run(responses, verdicts, "--id-field", "ticket"), 2)
+
+    def test_export_missing_assertions_without_replacing_original_values(self):
+        current = policy()
+        current["rules"].append(dict(rule_id="s", kind="false", path="extra"))
+        policy_file = self.save("both", current)
+        complete = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        cases = [dict(case_id=key, response={}, expected_passed=True,
+                      expected_rules={k: complete for k in rules})
+                 for key, rules in (("one", "r"), ("two", "rs"), ("three", "s"), ("four", ""))]
+        source = self.save("partial", dict(suite_version="1.1", cases=cases))
+        cmd = ("select-unasserted", policy_file, source)
+        self.assertEqual(self.call(*cmd)[1]["cases"], [cases[0], cases[2], cases[3]])
+        self.assertEqual(self.call(*cmd, "--rule", "r")[1]["cases"], cases[2:])
+        self.assertEqual(self.call(*cmd, "--rule", "r", "--rule", "s"), self.call(*cmd))
+        self.assertEqual(self.call(*cmd, "--rule", "r", "--rule", "r")[0], 2)
+        self.assertEqual(self.call(*cmd, "--rule", "unknown")[0], 2)
+        self.assertEqual(self.call("select-unasserted", self.policy, self.suite), (0, suite()))
+        self.save("partial", dict(suite_version="1.1", cases=[cases[1]]))
+        self.assertEqual(self.call(*cmd)[0], 2)
+
     def test_all_new_inputs_are_protected_before_loading(self):
         calls = [
             ("validate-suite", self.suite),
             ("select-conflicts", self.suite),
+            ("select-unasserted", self.policy, self.suite),
             ("capture-assertions", self.policy, self.suite),
             ("diff-suites", self.suite, self.suite),
             ("select-changes", self.suite, self.suite),
