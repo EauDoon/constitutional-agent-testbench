@@ -293,20 +293,48 @@ def deduplicate_suite(suite: Any, *, combine_assertions: bool = False) -> dict[s
     return bounded_artifact(fixtures)
 
 
-def import_responses(responses: Any, expectations: Any) -> dict[str, Any]:
-    """Create fixtures from a response array and an equally sized explicit verdict array."""
+def select_unasserted(policy: Policy | dict[str, Any], suite: Any, *,
+                      rules: list[str] | None = None) -> dict[str, Any]:
+    """Export cases missing at least one selected rule assertion, without evaluation."""
+    available = {rule.rule_id for rule in validate_policy(policy).rules}
+    if rules is not None and (not isinstance(rules, list) or not rules
+                              or any(not isinstance(rule, str) or rule not in available for rule in rules)
+                              or len(set(rules)) != len(rules)):
+        raise WorkflowInputError("Select distinct rule IDs from the current policy.")
+    required = set(rules) if rules is not None else available
+    fixtures = validate_suite(suite)
+    fixtures["cases"] = [case for case in fixtures["cases"]
+                         if required.difference(case.get("expected_rules", {}))]
+    if not fixtures["cases"]:
+        raise WorkflowInputError("All selected assertions are present.")
+    return bounded_artifact(fixtures)
+
+
+def import_responses(responses: Any, expectations: Any, *, id_field: str | None = None) -> dict[str, Any]:
+    """Create fixtures from explicit verdicts by position or matching response ID."""
     bounded_artifact(responses)
     bounded_artifact(expectations)
     if (not isinstance(responses, list) or not 1 <= len(responses) <= MAX_SUITE_CASES
             or any(not isinstance(response, dict) for response in responses)
-            or not isinstance(expectations, list) or len(expectations) != len(responses)
-            or any(type(expected) is not bool for expected in expectations)):
+            or (id_field is None and (not isinstance(expectations, list) or len(expectations) != len(responses)
+                                      or any(type(expected) is not bool for expected in expectations)))):
         raise WorkflowInputError(
             "Import requires 1 to "
             f"{MAX_SUITE_CASES} response objects and one explicit boolean "
             "expectation per response."
         )
+    if id_field is None:
+        identifiers = [f"case-{index:03d}" for index in range(1, len(responses) + 1)]
+    else:
+        if not isinstance(id_field, str) or not id_field.strip() or not isinstance(expectations, dict):
+            raise WorkflowInputError("Supply an ID field and a verdict object keyed by case ID.")
+        identifiers = [row.get(id_field) for row in responses]
+        if (any(not isinstance(key, str) for key in identifiers)
+                or len(set(identifiers)) != len(identifiers) or set(identifiers) != expectations.keys()
+                or any(type(value) is not bool for value in expectations.values())):
+            raise WorkflowInputError("Each distinct response ID must match exactly one boolean verdict.")
+        expectations = [expectations[key] for key in identifiers]
     fixtures = {"suite_version": "1.0", "cases": [
-        {"case_id": f"case-{index:03d}", "response": response, "expected_passed": expected}
-        for index, (response, expected) in enumerate(zip(responses, expectations, strict=True), start=1)]}
+        {"case_id": key, "response": response, "expected_passed": expected}
+        for key, response, expected in zip(identifiers, responses, expectations, strict=True)]}
     return bounded_artifact(validate_suite(fixtures))
