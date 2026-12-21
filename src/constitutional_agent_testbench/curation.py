@@ -11,17 +11,18 @@ _NO_REFERENCE = object()
 
 
 def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
-                 apply_expectations: bool = False, restore_order: Any = _NO_REFERENCE) -> dict[str, Any]:
+                 apply_expectations: bool = False, replace_expectations: bool = False,
+                 restore_order: Any = _NO_REFERENCE) -> dict[str, Any]:
     """Append strictly, retry imports, update expectations or reassemble reviewed shards."""
     from .common import canonical_json
     from .inspection import inspect_suite
 
-    if sum((skip_identical, apply_expectations, restore_order is not _NO_REFERENCE)) > 1:
+    if sum((skip_identical, apply_expectations, replace_expectations, restore_order is not _NO_REFERENCE)) > 1:
         raise WorkflowInputError("Choose only one merge mode.")
     left, right = validate_suite(suite), validate_suite(incoming)
     if left["suite_version"] != right["suite_version"]:
         raise SuiteInputError("Merged suites must use the same version.")
-    if not (skip_identical or apply_expectations):
+    if not (skip_identical or apply_expectations or replace_expectations):
         left["cases"].extend(right["cases"])
         combined = validate_suite(left)
         if restore_order is not _NO_REFERENCE:
@@ -53,15 +54,22 @@ def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
         if canonical_json(target["response"]) != canonical_json(item["response"]):
             raise WorkflowInputError("Reviewed expectations refer to a changed response.")
         target["expected_passed"] = item["expected_passed"]
-        if item.get("expected_rules"):
+        if replace_expectations:
+            if "expected_rules" not in item:
+                raise WorkflowInputError("Supply an explicit rule map for every replacement.")
+            target["expected_rules"] = item["expected_rules"]
+        elif item.get("expected_rules"):
             target.setdefault("expected_rules", {}).update(item["expected_rules"])
-    if apply_expectations and not inspect_suite(left)["consistent_expectations"]:
+    if (apply_expectations or replace_expectations) and not inspect_suite(left)["consistent_expectations"]:
         raise WorkflowInputError("The reviewed suite still has contradictory expectations.")
     return bounded_artifact(validate_suite(left))
 
 
-def select_suite(suite: Any, selection: Any) -> dict[str, Any]:
-    """Select exact IDs in original corpus order, rejecting empty or misspelled selections."""
+def select_suite(suite: Any, selection: Any, *, with_peers: bool = False,
+                 exclude: bool = False) -> dict[str, Any]:
+    """Partition by case IDs or whole response groups while retaining corpus order."""
+    from .common import canonical_json
+
     fixtures = validate_suite(suite)
     bounded_artifact(selection)
     if (not isinstance(selection, list) or not 1 <= len(selection) <= MAX_SUITE_CASES
@@ -73,7 +81,13 @@ def select_suite(suite: Any, selection: Any) -> dict[str, Any]:
     identifiers = set(selection)
     if identifiers - {case["case_id"] for case in fixtures["cases"]}:
         raise WorkflowInputError("Selection contains unknown case identifiers.")
-    fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in identifiers]
+    if with_peers:
+        responses = {case["case_id"]: canonical_json(case["response"]) for case in fixtures["cases"]}
+        chosen = {responses[key] for key in identifiers}
+        identifiers = {key for key, value in responses.items() if value in chosen}
+    fixtures["cases"] = [case for case in fixtures["cases"] if (case["case_id"] in identifiers) != exclude]
+    if not fixtures["cases"]:
+        raise WorkflowInputError("The selection leaves no cases to export.")
     return bounded_artifact(fixtures)
 
 
