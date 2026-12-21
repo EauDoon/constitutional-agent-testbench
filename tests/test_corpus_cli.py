@@ -100,6 +100,31 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_assertion_groups_keep_missing_rules_and_unexpected_passes(self):
+        missing = {"passed": False, "reason_code": "FIELD_MISSING"}
+        passed = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        cases = [{"case_id": key, "response": {"action": False, "note": "private-value"},
+                  "expected_passed": False, "expected_rules": {"r": missing, "gone": missing}}
+                 for key in ("second", "first")]
+        cases.append({"case_id": "third", "response": {}, "expected_passed": False,
+                      "expected_rules": {"r": passed}})
+        suite = self.save("group.json", {"suite_version": "1.1", "cases": cases})
+        args = ("triage-suite", self.policy, suite, "--strict-exit")
+        code, report = self.call(*args, "--group-assertions")
+        self.assertEqual(code, 1)
+        self.assertNotIn("private-value", json.dumps(report))
+        self.assertEqual(report.pop("assertion_groups"), [
+            {"rule_id": "gone", "expected_reason": "FIELD_MISSING", "actual_reason": None,
+             "case_ids": ["second", "first"]},
+            {"rule_id": "r", "expected_reason": "FIELD_MISSING", "actual_reason": "RULE_SATISFIED",
+             "case_ids": ["second", "first"]},
+            {"rule_id": "r", "expected_reason": "RULE_SATISFIED", "actual_reason": "FIELD_MISSING",
+             "case_ids": ["third"]}])
+        self.assertEqual(self.call(*args), (code, report))
+        code, clean = self.call("triage-suite", self.policy, self.suite, "--group-assertions",
+                                "--explain-assertions", "--strict-exit")
+        self.assertEqual((code, clean["assertion_groups"]), (0, []))
+
     def test_triage_distinguishes_absent_rules_from_unexpected_passes(self):
         missing = {"passed": False, "reason_code": "FIELD_MISSING"}
         passed = {"passed": True, "reason_code": "RULE_SATISFIED"}

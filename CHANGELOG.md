@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Group assertion mismatches by rule and reason, including absent rules and unexpected passes.
+
 - Require independent cases per failure reason and export them with applicable passes.
 - Restore distinct response coverage up to a requested depth from an earlier suite.
 - Capture only named rule assertions and retain existing expectations for other rules.
