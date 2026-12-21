@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Recover earlier labels on unchanged responses and retain cited case IDs during deduplication.
+
 - Split holdouts by whole response groups and replace complete reviewed assertion sets.
 
 - Import responses by stable case ID and export fixtures missing selected assertions.
