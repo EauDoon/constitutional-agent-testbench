@@ -30,6 +30,54 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             code = main(arguments)
         return code, json.loads(out.getvalue() or err.getvalue())
 
+    def test_diff_surfaces_only_unique_response_matches_across_changed_ids(self):
+        def case(key, value):
+            return {"case_id": key, "response": {"omitted": value}, "expected_passed": True}
+
+        before = self.save("before", {"suite_version": "1.1", "cases": [
+            case("a", True), case("b", 1), case("c", False), case("shared", False), case("d", 2)]})
+        after = self.save("after", {"suite_version": "1.1", "cases": [
+            case("z", 1), dict(case("x", True), expected_rules={}), case("y", False),
+            case("shared", False), case("e", 2), case("f", 2)]})
+        code, result = self.call("diff-suites", before, after, "--strict-exit")
+        self.assertEqual(code, 1)
+        self.assertEqual(result["possible_renames"], [
+            {"removed_id": "a", "added_id": "x", "changed_fields": ["expected_rules"]},
+            {"removed_id": "b", "added_id": "z", "changed_fields": []}])
+        self.assertEqual(result["removed"], ["a", "b", "c", "d"])
+        self.assertNotIn("omitted", json.dumps(result))
+
+    def test_audit_separates_disagreement_and_gaps_by_distinct_input(self):
+        good = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        bad = {"passed": False, "reason_code": "FIELD_MISSING"}
+
+        def case(key, value, label):
+            return {"case_id": key, "response": {"omitted": value}, "expected_passed": label["passed"],
+                    "expected_rules": {"r": label}}
+
+        path = self.save("cases", {"suite_version": "1.1", "cases": [
+            case("a", True, good), case("b", True, good), case("c", 1, bad), case("d", 1, good),
+            case("e", 2, bad), dict(case("f", 3, good), expected_rules={}),
+            case("g", 4, dict(bad, reason_code="VALUE_NOT_EQUAL"))]})
+        code, result = self.call("audit-assertions", self.policy, path, "--strict-exit")
+        self.assertEqual(code, 1)
+        self.assertEqual(result["distinct_response_count"], 5)
+        self.assertEqual(result["assertion_coverage"]["r"], {
+            "passed": 1, "failed": 1, "conflicting": 1, "skipped": 0, "incompatible": 1, "unasserted": 1})
+        self.assertNotIn("omitted", json.dumps(result))
+
+    def test_no_positive_credit_for_a_guard_skip(self):
+        guarded = policy()
+        guarded["schema_version"] = "1.2"
+        guarded["rules"][0]["when"] = [{"path": "mode", "values": ["on"]}]
+        case = {"case_id": "skip", "response": {}, "expected_passed": True,
+                "expected_rules": {"r": {"passed": True, "reason_code": "RULE_NOT_APPLICABLE"}}}
+        path = self.save("skips", {"suite_version": "1.1", "cases": [case]})
+        code, result = self.call("audit-assertions", self.save("guard", guarded), path, "--strict-exit")
+        self.assertEqual(code, 0)
+        self.assertEqual(result["assertion_coverage"]["r"]["skipped"], 1)
+        self.assertEqual(result["assertion_coverage"]["r"]["passed"], 0)
+
     def test_recover_only_labels_on_unchanged_responses(self):
         a = {"case_id": "a", "response": {"flag": True}, "expected_passed": True}
         b = dict(a, case_id="b", response={"flag": 2})
