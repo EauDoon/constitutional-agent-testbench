@@ -75,6 +75,12 @@ fixture. A greedy algorithm breaks ties by original order; final cases retain
 source order. It supports up to 256 rules. It is deterministic, not a globally
 minimal suite or a guarantee about unobserved inputs. Responses are included.
 
+Use `triage-suite POLICY SUITE --group-assertions` to find repeated assertion
+mismatches across cases. Each group names the rule, expected reason, actual
+reason and case IDs in input order. A null actual reason means the rule is
+absent. Unexpected passes stay visible even with no observed rule failures.
+Add `--explain-assertions` for details in each case.
+
 `triage-suite POLICY SUITE --strict-exit` reports only cases whose explicit
 expectations failed, groups their actual failures by rule/path/reason, and retains
 unexpected passes and rule-assertion mismatches. It omits response values. Strict

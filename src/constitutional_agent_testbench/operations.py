@@ -255,6 +255,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--combine-assertions", action="store_true",
                                 help="keep the first ID per response and combine compatible rule expectations")
         if name == "triage-suite":
+            parser.add_argument("--group-assertions", action="store_true",
+                                help="group mismatches by rule and expected and observed reason codes")
             parser.add_argument("--explain-assertions", action="store_true",
                                 help="pair each mismatched assertion with its observed result or null for absent rules")
         if name == "reduce-suite":
@@ -312,7 +314,8 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
     if arguments.command == "deduplicate-suite":
         return function(*inputs, combine_assertions=arguments.combine_assertions)
     if arguments.command == "triage-suite":
-        return function(*inputs, explain_assertions=arguments.explain_assertions)
+        return function(*inputs, explain_assertions=arguments.explain_assertions,
+                        group_assertions=arguments.group_assertions)
     if arguments.command == "reduce-suite":
         return function(*inputs, preserve_witnesses=arguments.preserve_witnesses, min_distinct=arguments.min_distinct)
     if arguments.command in ("migration-expectations", "select-regressions"):
