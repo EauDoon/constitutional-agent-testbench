@@ -262,7 +262,12 @@ def add_operation_parsers(subparsers: Any) -> None:
                                 help="group mismatches by rule and expected and observed reason codes")
             parser.add_argument("--explain-assertions", action="store_true",
                                 help="pair each mismatched assertion with its observed result or null for absent rules")
+        if name == "select-regressions":
+            parser.add_argument("--rule", action="append", metavar="ID",
+                                help="export only new mismatches on these asserted rules (repeatable)")
         if name == "reduce-suite":
+            parser.add_argument("--keep-case", action="append", metavar="ID",
+                                help="preserve a named case even when another covers the same outcomes (repeatable)")
             parser.add_argument("--min-distinct", action="append", type=int, metavar="N",
                                 help="retain at least N distinct responses for each observed rule and reason")
             parser.add_argument("--preserve-witnesses", action="store_true",
@@ -322,8 +327,11 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
         return function(*inputs, explain_assertions=arguments.explain_assertions,
                         group_assertions=arguments.group_assertions)
     if arguments.command == "reduce-suite":
-        return function(*inputs, preserve_witnesses=arguments.preserve_witnesses, min_distinct=arguments.min_distinct)
-    if arguments.command in ("migration-expectations", "select-regressions"):
+        return function(*inputs, preserve_witnesses=arguments.preserve_witnesses,
+                        min_distinct=arguments.min_distinct, keep_cases=arguments.keep_case)
+    if arguments.command == "select-regressions":
+        return function(*inputs, by_assertion=arguments.by_assertion, rules=arguments.rule)
+    if arguments.command == "migration-expectations":
         return function(*inputs, by_assertion=arguments.by_assertion)
     if arguments.command in ("witness-gate", "witness-gate-suite"):
         return function(*inputs, all_failure_reasons=arguments.all_failure_reasons)
