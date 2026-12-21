@@ -440,3 +440,19 @@ stays unchanged. Use `--min-distinct` separately for an absolute floor.
 To check all selected rules in one report, pass `--include-witnesses` to `compare-witness-gates` or `include_witnesses=True` to `compare_witness_gates`. The extra `witnesses` map includes unchanged pairs. A removed rule keeps its `before` IDs and has `after: null`. For a rule that still exists, only the missing witness fields are `null`. This option leaves `witness_changes` and both exit checks unchanged.
 
 Strict mode exits 1 for any of those losses. An existing gap on both sides can yield `retained_witnesses: true` and `candidate_ready: false`. Add `--require-ready` to the comparison to return 1 whenever the candidate lacks either witness for any selected rule, including a pre-existing gap or a removed rule. The comparison report stays the same. With both flags, either failure returns 1. Invalid inputs still return 2. The original `compare-witnesses` command still compares isolated failure IDs across all rules.
+
+## Keep a reference case and route a migration failure
+
+A release example can cover the same outcomes as an earlier fixture.
+Use `reduce-suite policy.json suite.json --keep-case release-example` to keep it
+in the reduced corpus. Named cases count toward coverage before the remaining
+cases are selected. Repeat the option for distinct existing IDs. Original order,
+mismatches and any requested witness or distinct-response constraints still apply.
+
+To send a reviewer only the cases where a specific rule assertion started failing,
+run `select-regressions before.json after.json suite.json --rule ready --output ready.json`.
+Repeat `--rule` to include new mismatches on any named assertion. This implies
+assertion comparison. A verdict change alone, a recovered assertion or a
+pre-existing mismatch cannot select a case. Every selected case keeps all of
+its original assertions. Unknown, unasserted or repeated IDs and empty selections
+return 2 without replacing an existing output.

@@ -135,13 +135,17 @@ def _retain_distinct(fixtures: dict[str, Any], report: dict[str, Any], retained:
 
 
 def reduce_suite(policy: Policy | dict[str, Any], suite: Any, *, preserve_witnesses: bool = False,
-                 min_distinct: int | None = None) -> dict[str, Any]:
+                 min_distinct: int | None = None, keep_cases: list[str] | None = None) -> dict[str, Any]:
     """Greedily retain observed rule/reason coverage and every mismatching fixture."""
     current = validate_policy(policy)
     fixtures = validate_suite(suite)
     report = evaluate_suite(current, fixtures)
     signatures = []
-    retained = set()
+    retained: set[int] = set()
+    if keep_cases is not None:
+        selected = select_suite(fixtures, keep_cases)
+        required = {row["case_id"] for row in selected["cases"]}
+        retained.update(i for i, row in enumerate(fixtures["cases"]) if row["case_id"] in required)
     for index, case in enumerate(report["cases"]):
         signature = {(row["rule_id"], row["passed"], row["reason_code"])
                      for row in case["evaluation"]["rule_results"]}
