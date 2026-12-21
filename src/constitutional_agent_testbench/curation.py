@@ -12,16 +12,30 @@ _NO_REFERENCE = object()
 
 def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
                  apply_expectations: bool = False, replace_expectations: bool = False,
-                 restore_order: Any = _NO_REFERENCE) -> dict[str, Any]:
+                 restore_order: Any = _NO_REFERENCE, restore_labels: bool = False) -> dict[str, Any]:
     """Append strictly, retry imports, update expectations or reassemble reviewed shards."""
     from .common import canonical_json
     from .inspection import inspect_suite
 
-    if sum((skip_identical, apply_expectations, replace_expectations, restore_order is not _NO_REFERENCE)) > 1:
+    if sum((skip_identical, apply_expectations, replace_expectations, restore_labels, restore_order is not _NO_REFERENCE)) > 1:
         raise WorkflowInputError("Choose only one merge mode.")
     left, right = validate_suite(suite), validate_suite(incoming)
     if left["suite_version"] != right["suite_version"]:
         raise SuiteInputError("Merged suites must use the same version.")
+    if restore_labels:
+        prior = {case["case_id"]: case for case in right["cases"]}
+        matched = False
+        for index, case in enumerate(left["cases"]):
+            old = prior.get(case["case_id"])
+            if old is not None and canonical_json(old["response"]) == canonical_json(case["response"]):
+                # Preserve even the distinction between an omitted and an empty rule map.
+                left["cases"][index] = {**old, "response": case["response"]}
+                matched = True
+        if not matched:
+            raise WorkflowInputError("No matching case IDs with unchanged responses.")
+        if not inspect_suite(left)["consistent_expectations"]:
+            raise WorkflowInputError("Restoring labels would leave contradictory expectations.")
+        return bounded_artifact(validate_suite(left))
     if not (skip_identical or apply_expectations or replace_expectations):
         left["cases"].extend(right["cases"])
         combined = validate_suite(left)
@@ -288,22 +302,38 @@ def select_outcomes(policy: Policy | dict[str, Any], suite: Any, selection: Any,
     return bounded_artifact(fixtures)
 
 
-def deduplicate_suite(suite: Any, *, combine_assertions: bool = False) -> dict[str, Any]:
+def deduplicate_suite(suite: Any, *, combine_assertions: bool = False,
+                      keep: list[str] | None = None) -> dict[str, Any]:
     """Keep first IDs for exact duplicates or explicitly combine compatible rule assertions."""
     from .common import canonical_json
     from .inspection import inspect_suite
     fixtures = validate_suite(suite)
     if combine_assertions and not inspect_suite(fixtures)["consistent_expectations"]:
         raise WorkflowInputError("Cannot combine contradictory expectations. Review inspect-suite first.")
+    ids = {case["case_id"] for case in fixtures["cases"]}
+    if keep is not None and (not isinstance(keep, list) or not keep
+                             or any(not isinstance(key, str) or key not in ids for key in keep)
+                             or len(set(keep)) != len(keep)):
+        raise WorkflowInputError("Keep distinct case IDs present in the suite.")
+    preferred = set(keep or [])
     retained: dict[str, dict[str, Any]] = {}
     for case in fixtures["cases"]:
         payload = case["response"] if combine_assertions else {k: v for k, v in case.items() if k != "case_id"}
         identity = canonical_json(payload)
         if identity not in retained:
             retained[identity] = case
-        elif combine_assertions and case.get("expected_rules"):
-            retained[identity].setdefault("expected_rules", {}).update(case["expected_rules"])
-    fixtures["cases"] = list(retained.values())
+            continue
+        other = retained[identity]
+        if case["case_id"] in preferred:
+            if other["case_id"] in preferred:
+                raise WorkflowInputError("Keep only one case ID per duplicate group.")
+            retained[identity] = case
+        else:
+            other = case
+        if combine_assertions and other.get("expected_rules"):
+            retained[identity].setdefault("expected_rules", {}).update(other["expected_rules"])
+    survivors = {case["case_id"] for case in retained.values()}
+    fixtures["cases"] = [case for case in fixtures["cases"] if case["case_id"] in survivors]
     return bounded_artifact(fixtures)
 
 

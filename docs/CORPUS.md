@@ -25,6 +25,15 @@ input order. By default duplicate IDs fail instead of silently dropping, overwri
 renaming cases. `select-suite` accepts a JSON array of exact IDs, rejects unknown
 or duplicate IDs and empty selections, and preserves original case order.
 
+### Recover earlier labels without losing new responses
+
+Run `merge-suites current.json earlier.json --restore-labels --output recovered.json`
+to recover earlier verdicts and rule expectations for every unchanged response
+under the same case ID. This restores even omitted rule maps. Current order,
+edited responses and new cases stay intact. Deleted cases stay deleted.
+Both suites must use the same version. No matching response or conflicting
+expectations stop the export. Review the result with `diff-suites`.
+
 ### Retry an import or apply a review
 
 Use `merge-suites original.json batch.json --skip-identical --output joined.json`
@@ -311,6 +320,11 @@ each identical response plus expectation payload. Different verdict assertions,
 partial rule assertions, and JSON booleans versus numbers are preserved. This
 never resolves contradictory fixtures automatically. Use `diff-suites` to review
 which case IDs were removed and `inspect-suite` to check remaining conflicts.
+
+If another report cites a later copy, use `deduplicate-suite suite.json --keep cited-id`.
+Repeat `--keep` for distinct groups. Retained cases stay in source order.
+Unknown or repeated IDs and competing choices for one group stop the export.
+With `--combine-assertions`, the preferred case takes all compatible assertions.
 
 When reviewers assert different rules for the same response, run
 `deduplicate-suite suite.json --combine-assertions --output combined.json`.
