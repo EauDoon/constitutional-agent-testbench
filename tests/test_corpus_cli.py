@@ -100,6 +100,24 @@ class CorpusCliTests(unittest.TestCase):
         self.assertEqual(self.call("replay", bundle, "--strict-exit")[0], 1)
         self.assertEqual(self.call("replay", "-", "--strict-exit", stdin=json.dumps(data))[0], 1)
 
+    def test_restore_removed_original_cases_without_reverting_edits(self):
+        old = json.loads(Path(self.suite).read_text(encoding="utf-8"))
+        old["cases"].append({"case_id": "extra", "response": {"action": False}, "expected_passed": True})
+        before = self.save("before.json", old)
+        after = self.save("after.json", {"suite_version": "1.1", "cases": [
+            {"case_id": "new", "response": {}, "expected_passed": False},
+            {"case_id": "pass", "response": {"action": False, "changed": True}, "expected_passed": True}]})
+        command = ("select-changes", before, after)
+        self.assertEqual([row["case_id"] for row in self.call(*command)[1]["cases"]], ["new", "pass"])
+        code, lost = self.call(*command, "--removed")
+        self.assertEqual(code, 0)
+        self.assertEqual(lost, {"suite_version": "1.1", "cases": old["cases"][1:]})
+        replay = self.save("recovered.json", lost)
+        self.assertEqual(self.call("run-suite", self.policy, replay, "--strict-exit")[0], 0)
+        saved = Path(replay).read_bytes()
+        self.assertEqual(self.call("select-changes", before, before, "--removed", "--output", replay)[0], 2)
+        self.assertEqual(Path(replay).read_bytes(), saved)
+
     def test_assertion_groups_keep_missing_rules_and_unexpected_passes(self):
         missing = {"passed": False, "reason_code": "FIELD_MISSING"}
         passed = {"passed": True, "reason_code": "RULE_SATISFIED"}

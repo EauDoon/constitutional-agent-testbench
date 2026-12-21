@@ -91,11 +91,15 @@ def select_conflicts(suite: Any) -> dict[str, Any]:
     return select_suite(suite, sorted(selected))
 
 
-def select_changes(suite: Any, incoming: Any) -> dict[str, Any]:
-    """Export additions and edited fixtures in the incoming suite's order."""
+def select_changes(suite: Any, incoming: Any, *, removed: bool = False) -> dict[str, Any]:
+    """Export incoming additions and edits, or recover only removed original cases."""
     from .inspection import diff_suites
 
     changes = diff_suites(suite, incoming)
+    if removed:
+        if not changes["removed"]:
+            raise WorkflowInputError("No removed cases to export.")
+        return select_suite(suite, changes["removed"])
     identifiers = changes["added"] + [row["case_id"] for row in changes["modified"]]
     if not identifiers:
         raise WorkflowInputError("No added or modified cases to export.")

@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Recover deleted fixtures in source order without reverting modified cases.
+
 - Group assertion mismatches by rule and reason, including absent rules and unexpected passes.
 
 - Require independent cases per failure reason and export them with applicable passes.
