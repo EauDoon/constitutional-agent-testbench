@@ -195,6 +195,11 @@ changed field names, order changes, and version changes without response or
 assertion values. JSON booleans and numbers remain distinct. Strict exit is 1
 for any difference, including order alone, and 0 only for identical corpora.
 
+Review `possible_renames` before treating every removed case as lost. A pair
+requires one occurrence of the same canonical response in each suite and
+a removed ID paired with an added ID. Check `changed_fields` for label edits.
+These matches leave both ID lists intact and never relabel a case.
+
 
 To replay cases dropped during an edit, keep the files in their original order.
 
@@ -343,6 +348,13 @@ contradictions between explicit rule assertions and the overall expected verdict
 It also lists unasserted rule IDs. Partial assertions are valid; strict exit 1
 means incompatible assertions, not merely incomplete assertion coverage. This
 checks declared intent without reading response values into the report.
+
+Check `assertion_coverage` for each rule before adding more copies of an input.
+Each distinct response counts once. An incompatible reason takes precedence,
+then conflicting explicit assertions, then a single pass, failure or guard skip.
+A response with no assertion for that rule on any copy counts as unasserted.
+These are labels supplied by the author. The existing strict exit checks each
+case separately. Use `inspect-suite` to gate conflicts between copies.
 
 
 For a review packet of incomplete cases, run

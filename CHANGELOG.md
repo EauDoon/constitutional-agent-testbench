@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Flag possible case renames and count assertion coverage by distinct response for each rule.
+
 - Recover earlier labels on unchanged responses and retain cited case IDs during deduplication.
 
 - Split holdouts by whole response groups and replace complete reviewed assertion sets.
