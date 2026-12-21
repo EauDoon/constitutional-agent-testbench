@@ -33,7 +33,7 @@ Use the installed `constitutional-agent-testbench` command after
 | `validate-suite` / `import-responses` | Validate fixture syntax or import response arrays with explicit verdict expectations. |
 | `capture-assertions` / `audit-assertions` | Capture matching observed rule results or audit assertion intent against a policy. |
 | `select-regressions` | Export new migration failures for replay. Use `--by-assertion` to catch new mismatches in already failing cases. |
-| `select-changes` | Export added and modified cases in incoming order for a focused replay. |
+| `select-changes` | Export incoming additions and edits, or use `--removed` to replay deleted originals. |
 | `diff-suites` / `deduplicate-suite` | Review corpus edits without values or retain the first exact fixture duplicate. |
 | `shard-suite` / `select-outcomes` | Split executable suites or select observed verdict and regression cohorts. |
 | `migration-expectations` / `check-suite` | Gate expectation regressions or combine policy and fixture preflight checks. |

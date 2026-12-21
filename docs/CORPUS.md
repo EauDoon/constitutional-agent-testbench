@@ -178,6 +178,18 @@ assertion values. JSON booleans and numbers remain distinct. Strict exit is 1
 for any difference, including order alone, and 0 only for identical corpora.
 
 
+To replay cases dropped during an edit, keep the files in their original order.
+
+```sh
+constitutional-agent-testbench select-changes before.json after.json --removed --output removed.json &&
+  constitutional-agent-testbench run-suite policy.json removed.json --strict-exit
+```
+
+The export keeps the earlier version, case order, responses and expectations for
+IDs absent from the new suite. It excludes earlier copies of edited cases. If no
+IDs were removed the command exits 2 and leaves any previous export intact.
+Review the recovered fixtures before using them in a merge.
+
 To run only the additions and edits from that comparison, use the same two input files.
 
 ```sh
