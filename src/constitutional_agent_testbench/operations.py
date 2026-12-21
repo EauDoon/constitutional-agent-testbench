@@ -205,7 +205,7 @@ COMMAND_HELP = {
         "Report case, field and order changes without values; strict exit fails "
         "on any difference."
     ),
-    "shard-suite": "Select one shard by round robin or by response group.",
+    "shard-suite": "Split by round robin, response group or expected verdict.",
     "select-outcomes": "Select matched, mismatched, passed or failed cases into a new suite.",
     "deduplicate-suite": "Keep the first case of each identical response and expectation.",
     "audit-assertions": (
@@ -246,9 +246,13 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--rule", action="append", metavar="ID",
                                 help="select by one rule, excluding unasserted cases from matched and mismatched")
         if name == "select-changes":
+            parser.add_argument("--expectations-only", action="store_true",
+                                help="review verdict and rule edits on unchanged responses only")
             parser.add_argument("--removed", action="store_true",
                                 help="export only deleted cases from the earlier suite in original order")
         if name == "shard-suite":
+            parser.add_argument("--balance-verdicts", action="store_true",
+                                help="spread expected passes and failures evenly across shards")
             parser.add_argument("--group-responses", action="store_true",
                                 help="keep equal responses together, balancing by group size")
         if name == "inspect-suite":
@@ -311,9 +315,10 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
     if arguments.command == "select-outcomes":
         return function(*inputs, rule=arguments.rule)
     if arguments.command == "select-changes":
-        return function(*inputs, removed=arguments.removed)
+        return function(*inputs, removed=arguments.removed, expectations_only=arguments.expectations_only)
     if arguments.command == "shard-suite":
-        return function(*inputs, group_responses=arguments.group_responses)
+        return function(*inputs, group_responses=arguments.group_responses,
+                        balance_verdicts=arguments.balance_verdicts)
     if arguments.command == "merge-suites":
         if arguments.restore_order is not None:
             return function(*inputs, restore_order=load(arguments.restore_order))
