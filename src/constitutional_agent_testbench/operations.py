@@ -233,12 +233,19 @@ def add_operation_parsers(subparsers: Any) -> None:
         for field in fields:
             parser.add_argument(field, help=f"{field} JSON path, or - for stdin")
         parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
+        if name == "select-suite":
+            parser.add_argument("--with-peers", action="store_true",
+                                help="include every case sharing a selected response")
+            parser.add_argument("--exclude", action="store_true",
+                                help="export the remaining cases instead of the selection")
         if name == "merge-suites":
             mode = parser.add_mutually_exclusive_group()
             mode.add_argument("--skip-identical", action="store_true",
                               help="retry an import, skipping only identical cases with the same ID")
             mode.add_argument("--apply-expectations", action="store_true",
                               help="update verdicts and supplied rule expectations for unchanged existing responses")
+            mode.add_argument("--replace-expectations", action="store_true",
+                              help="replace verdicts and full explicit assertion maps on reviewed responses")
             mode.add_argument("--restore-order", action="append", metavar="SOURCE",
                               help="restore source suite order and check complete unchanged response coverage")
         if name == "import-responses":
@@ -332,11 +339,14 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
     if arguments.command == "shard-suite":
         return function(*inputs, group_responses=arguments.group_responses,
                         balance_verdicts=arguments.balance_verdicts)
+    if arguments.command == "select-suite":
+        return function(*inputs, with_peers=arguments.with_peers, exclude=arguments.exclude)
     if arguments.command == "merge-suites":
         if arguments.restore_order is not None:
             return function(*inputs, restore_order=load(arguments.restore_order))
         return function(*inputs, skip_identical=arguments.skip_identical,
-                        apply_expectations=arguments.apply_expectations)
+                        apply_expectations=arguments.apply_expectations,
+                        replace_expectations=arguments.replace_expectations)
     if arguments.command == "inspect-suite":
         return function(*inputs, explain_conflicts=arguments.explain_conflicts)
     if arguments.command == "deduplicate-suite":

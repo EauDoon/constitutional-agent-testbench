@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Split holdouts by whole response groups and replace complete reviewed assertion sets.
+
 - Import responses by stable case ID and export fixtures missing selected assertions.
 
 - Balance shards by expected verdict and export label-only edits for separate review.

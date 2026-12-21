@@ -150,6 +150,15 @@ It preserves suite version, case order and expectations for review. A
 consistent suite returns 2 and leaves any existing export unchanged.
 Run the inspection again after reconciling the original cases.
 
+### Replace a complete set of reviewed assertions
+
+Use `merge-suites original.json reviewed.json --replace-expectations --output edited.json`
+when a reviewer has retired an assertion. Each reviewed case must keep its ID
+and response and supply an explicit `expected_rules` object in a 1.1 suite.
+The verdict and whole rule map replace the originals for those IDs. An empty
+object clears the assertions. An omitted map, stale response or contradictory
+result stops the export. Use `--apply-expectations` for partial updates.
+
 ## Capture reason-code regression assertions
 
 `capture-assertions policy.json suite.json --output asserted.json` upgrades a
@@ -228,6 +237,20 @@ not qualify. The export contains full original responses and expectations
 in suite order. If nothing qualifies the command exits 2 and leaves the
 previous output untouched. A successful export should reproduce the failure
 on the candidate. Run the full suite again after making a correction.
+
+## Separate a holdout by response
+
+Use the same revision and array of selected IDs for both exports.
+
+```sh
+constitutional-agent-testbench select-suite suite.json ids.json --with-peers --output held.json
+constitutional-agent-testbench select-suite suite.json ids.json --with-peers --exclude --output remaining.json
+```
+
+The first file includes all cases sharing a selected response, even if
+object key order or assertions differ. The second contains the complement.
+Both preserve original order. Use `--exclude` alone to remove exact IDs.
+Unknown IDs and empty results return exit 2 without replacing the output.
 
 ## Split a corpus across local CI jobs
 
