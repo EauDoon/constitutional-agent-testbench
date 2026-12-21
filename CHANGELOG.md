@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Keep named cases when reducing a suite and replay new mismatches for selected rule assertions.
+
 - Recover deleted fixtures in source order without reverting modified cases.
 
 - Group assertion mismatches by rule and reason, including absent rules and unexpected passes.

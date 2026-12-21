@@ -194,6 +194,19 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(migration["regressions"], ["case-003"])
 
+    def test_keep_named_cases_during_reduction(self):
+        raw = suite()
+        raw["cases"].append(dict(raw["cases"][0], case_id="anchor"))
+        source = self.save("source.json", raw)
+        args = ("reduce-suite", self.policy, source, "--preserve-witnesses", "--min-distinct", "1")
+        self.assertEqual(self.call(*args)[1], suite())
+        code, kept = self.call(*args, "--keep-case", "anchor")
+        self.assertEqual(code, 0)
+        self.assertEqual(kept["cases"], raw["cases"][1:])
+        self.assertEqual(self.call(*args, "--keep-case", "anchor", "--keep-case", "pass")[1], raw)
+        for extra in (["--keep-case", "absent"], ["--keep-case", "pass"] * 2):
+            self.assertEqual(self.call(*args, *extra)[0], 2)
+
     def test_select_regressions_exports_only_new_mismatches_for_replay(self):
         def save_policy(name, value):
             rules = [{"rule_id": key, "kind": "equals", "path": key, "value": value} for key in ("x", "y")]
@@ -216,6 +229,13 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertEqual(self.call("run-suite", right, str(target), "--strict-exit")[0], 1)
         self.assertEqual(self.call("migration-expectations", left, right, str(target),
                                    "--by-assertion", "--strict-exit")[0], 1)
+        self.assertEqual(self.call(*args, "--rule", "x")[0], 0)
+        saved = target.read_bytes()
+        self.assertEqual(json.loads(saved)["cases"], [swap])
+        for extra in (["--rule", "y"], ["--rule", "absent"], ["--rule", "x"] * 2,
+                      ["--rule", "x", "--rule", "absent"]):
+            self.assertEqual(self.call(*args, *extra)[0], 2)
+            self.assertEqual(target.read_bytes(), saved)
         for extra in ([], ["--by-assertion"]):
             self.assertEqual(self.call("select-regressions", left, left, source, *extra,
                                        "--output", str(target))[0], 2)

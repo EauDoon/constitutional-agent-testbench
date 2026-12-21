@@ -99,14 +99,23 @@ def migration_expectations(policy: Policy | dict[str, Any], candidate: Policy | 
 
 
 def select_regressions(policy: Policy | dict[str, Any], candidate: Policy | dict[str, Any],
-                       suite: Any, *, by_assertion: bool = False) -> dict[str, Any]:
-    """Keep exactly the original cases that cause the selected migration gate to fail."""
+                       suite: Any, *, by_assertion: bool = False,
+                       rules: list[str] | None = None) -> dict[str, Any]:
+    """Select regressions for replay, optionally limited to newly mismatched named assertions."""
     from .curation import select_suite
     from .workflow import WorkflowInputError
 
-    report = migration_expectations(policy, candidate, suite, by_assertion=by_assertion)
+    report = migration_expectations(policy, candidate, suite, by_assertion=by_assertion or rules is not None)
     identifiers = report["regressions"]
-    if by_assertion:
+    if rules is not None:
+        asserted = {key for case in validate_suite(suite)["cases"] for key in case.get("expected_rules", {})}
+        if (not isinstance(rules, list) or not rules or any(not isinstance(k, str) or k not in asserted for k in rules)
+                or len(set(rules)) != len(rules)):
+            raise WorkflowInputError("Select distinct rule IDs asserted by the suite.")
+        targets = set(rules)
+        identifiers = [row["case_id"] for row in report["assertion_changes"]
+                       if targets.intersection(row["new_mismatches"])]
+    elif by_assertion:
         identifiers = [row["case_id"] for row in report["assertion_changes"] if _new_mismatch(row)]
     if not identifiers:
         raise WorkflowInputError("No regression cases to export for this migration.")
