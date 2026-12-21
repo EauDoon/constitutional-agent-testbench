@@ -144,6 +144,38 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             self.assertEqual(combine(rows + [{**first, **conflict, "case_id": "bad"}])[0], 2)
             self.assertEqual(target.read_bytes(), result)
 
+    def test_review_only_labels_on_existing_unchanged_responses(self):
+        a, b, c, d = [dict(case_id=k, response={"x": k}, expected_passed=False) for k in "abcd"]
+        before = self.save("before", dict(suite_version="1.1", cases=[a, b, c]))
+        rule = {"x": {"passed": False, "reason_code": "FIELD_MISSING"}}
+        cases = [dict(c, expected_rules=rule), dict(b, response={}, expected_passed=True),
+                 dict(a, expected_passed=True), d]
+        after = self.save("after", dict(suite_version="1.1", cases=cases))
+        code, result = self.call("select-changes", before, after, "--expectations-only")
+        self.assertEqual((code, result["cases"]), (0, [cases[0], cases[2]]))
+        for file, flags in [(before, []), (after, ["--removed"])]:
+            self.assertEqual(self.call("select-changes", before, file, "--expectations-only", *flags)[0], 2)
+
+    def test_shard_balances_expected_verdicts_and_size_without_reordering(self):
+        for verdicts in ("101010", "10000", "11111", "0001110"):
+            cases = [dict(case_id="c" + str(i), response={}, expected_passed=v == "1")
+                     for i, v in enumerate(verdicts)]
+            source = self.save("mixed", dict(suite_version="1.1", cases=cases))
+            for count in range(1, len(cases) + 1):
+                shards = []
+                for index in range(count):
+                    part = self.save("part", dict(index=index, count=count))
+                    code, result = self.call("shard-suite", source, part, "--balance-verdicts")
+                    self.assertEqual(code, 0)
+                    shards.append(result["cases"])
+                    self.assertEqual(shards[-1], [c for c in cases if c in shards[-1]])
+                self.assertCountEqual([c for shard in shards for c in shard], cases)
+                for value in (True, False, None):
+                    sizes = [sum(value is None or c["expected_passed"] == value for c in shard)
+                             for shard in shards]
+                    self.assertLessEqual(max(sizes) - min(sizes), 1)
+        self.assertEqual(self.call("shard-suite", source, part, "--balance-verdicts", "--group-responses")[0], 2)
+
     def test_select_changes_exports_replayable_edits_in_incoming_order(self):
         passed, missing, wrong = suite()["cases"]
         extra = {**wrong, "case_id": "new"}
