@@ -245,6 +245,9 @@ def add_operation_parsers(subparsers: Any) -> None:
         if name == "select-outcomes":
             parser.add_argument("--rule", action="append", metavar="ID",
                                 help="select by one rule, excluding unasserted cases from matched and mismatched")
+        if name == "select-changes":
+            parser.add_argument("--removed", action="store_true",
+                                help="export only deleted cases from the earlier suite in original order")
         if name == "shard-suite":
             parser.add_argument("--group-responses", action="store_true",
                                 help="keep equal responses together, balancing by group size")
@@ -302,6 +305,8 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
         return function(*inputs, rules=arguments.rule)
     if arguments.command == "select-outcomes":
         return function(*inputs, rule=arguments.rule)
+    if arguments.command == "select-changes":
+        return function(*inputs, removed=arguments.removed)
     if arguments.command == "shard-suite":
         return function(*inputs, group_responses=arguments.group_responses)
     if arguments.command == "merge-suites":
