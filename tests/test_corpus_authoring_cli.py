@@ -123,6 +123,39 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), before)
         self.assertEqual(json.loads(Path(left).read_bytes()), source)
 
+    def test_holdout_keeps_all_peers_and_distinguishes_numbers_from_booleans(self):
+        first = dict(case_id="a", response={"x": 1, "y": False}, expected_passed=True)
+        other = dict(first, case_id="b", response={"x": True, "y": False})
+        peer = dict(first, case_id="c", response={"y": False, "x": 1}, expected_passed=False)
+        source = self.save("source", dict(suite_version="1.0", cases=[first, other, peer]))
+        def split(keys, *flags):
+            return self.call("select-suite", source, "-", *flags, stdin=json.dumps(keys))
+        self.assertEqual(split(["c"], "--with-peers")[1]["cases"], [first, peer])
+        self.assertEqual(split(["c"], "--with-peers", "--exclude")[1]["cases"], [other])
+        self.assertEqual(split(["c"], "--exclude")[1]["cases"], [first, other])
+        self.assertEqual(split(["c", "b"], "--with-peers", "--exclude")[0], 2)
+        self.assertEqual(split(["typo"], "--exclude")[0], 2)
+
+    def test_replacement_retires_obsolete_assertions_on_reviewed_cases_only(self):
+        label = dict(passed=True, reason_code="RULE_SATISFIED")
+        first, other = suite()["cases"][:2]
+        first["expected_rules"] = {"r": label, "retired": label}
+        source = self.save("source", dict(suite_version="1.1", cases=[first, other]))
+        target = self.root / "edited"
+        def replace(row, *options):
+            return self.call("merge-suites", source, "-", "--replace-expectations", "--output", str(target),
+                             *options, stdin=json.dumps(dict(suite_version="1.1", cases=[row])))[0]
+        for rules in ({"r": label}, {}):
+            reviewed = dict(first, expected_rules=rules)
+            self.assertEqual(replace(reviewed), 0)
+            self.assertEqual(json.loads(target.read_bytes())["cases"], [reviewed, other])
+        saved = target.read_bytes()
+        for invalid in [suite()["cases"][0], dict(first, response={}), dict(first, case_id="absent"),
+                        dict(first, expected_rules={"r": dict(passed=False, reason_code="FIELD_MISSING")})]:
+            self.assertEqual(replace(invalid), 2)
+            self.assertEqual(target.read_bytes(), saved)
+        self.assertEqual(replace(first, "--apply-expectations"), 2)
+
     def test_combine_assertions_preserves_order_types_and_previous_export_on_conflict(self):
         passed = {"passed": True, "reason_code": "RULE_SATISFIED"}
         missing = {"passed": False, "reason_code": "FIELD_MISSING"}
