@@ -308,6 +308,14 @@ means incompatible assertions, not merely incomplete assertion coverage. This
 checks declared intent without reading response values into the report.
 
 
+For a review packet of incomplete cases, run
+`select-unasserted policy.json suite.json --rule ready --output pending.json`.
+Repeat `--rule` for a set of distinct rule IDs, or omit it for all current
+rules. A case enters the packet once if any requested assertion is missing.
+The export retains every original response and expectation in suite order
+without evaluating the policy. Unknown or duplicate rules and an empty
+selection exit 2. Use the audit separately to check existing assertion values.
+
 ## Gate expectation regressions during policy migration
 
 `migration-expectations policy.json candidate.json suite.json --strict-exit`
@@ -349,6 +357,15 @@ the importer never evaluates a policy to invent expected outcomes. Review IDs
 before merging separately imported batches because positional IDs can collide.
 The result preserves response content and can be validated, run, asserted,
 sharded, reduced, or packaged into a replay using the existing commands.
+
+If your responses already carry distinct case IDs, keep them across batch
+reordering with `import-responses responses.json verdicts.json --id-field ticket`.
+For records with ticket values `sale-04` and `refund-08`, supply a verdict
+object such as `{"sale-04": true, "refund-08": false}`. The top-level field
+must contain valid case ID strings. Responses retain every field, including
+the ticket, in input order. Verdict keys must match the IDs exactly. Missing,
+duplicate or extra IDs stop the import. Choose IDs suitable for sharing
+because case IDs appear in reports.
 
 ## Verify an installed package with a Unicode corpus
 
