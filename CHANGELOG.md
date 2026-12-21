@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Balance shards by expected verdict and export label-only edits for separate review.
+
 - Keep named cases when reducing a suite and replay new mismatches for selected rule assertions.
 
 - Recover deleted fixtures in source order without reverting modified cases.

@@ -204,6 +204,13 @@ no runnable cases. In that situation the first command exits 2 and preserves any
 export. Run the second command only after a successful export. Run the full suite
 when changing a policy because unedited cases may also behave differently.
 
+For a separate label review, run
+`select-changes before.json after.json --expectations-only --output labels.json`.
+This exports only existing IDs whose response stayed equal and whose verdict
+or rule expectations changed. Use the default export as well to review added
+cases and mixed edits. An empty selection or combining this with `--removed`
+exits 2 without writing.
+
 ## Replay migration regressions
 
 Use the same policies and suite as `migration-expectations` to export just
@@ -235,6 +242,13 @@ This lets `inspect-suite` catch conflicting expectations even when JSON object
 keys appear in different orders. The largest groups go first to the lightest
 shard. Ties use first appearance and then the lowest shard index. Each shard
 keeps source order. The count cannot exceed the number of distinct responses.
+
+If round robin concentrates expected failures on one reviewer, use
+`--balance-verdicts` on every job. The splitter deals expected passes first,
+then expected failures in the same rotation and restores source order within
+each shard. Both the total and each verdict count differ by at most one
+across shards. A rare verdict can still be absent. This mode can split equal
+responses and cannot be combined with `--group-responses`.
 
 To recover the original case order after separate reviews, use
 
