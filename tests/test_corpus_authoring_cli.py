@@ -30,6 +30,37 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             code = main(arguments)
         return code, json.loads(out.getvalue() or err.getvalue())
 
+    def test_recover_only_labels_on_unchanged_responses(self):
+        a = {"case_id": "a", "response": {"flag": True}, "expected_passed": True}
+        b = dict(a, case_id="b", response={"flag": 2})
+        new = dict(b, case_id="extra")
+        source = self.save("source", {"suite_version": "1.1", "cases": [
+            a, dict(b, response={"flag": 1}), dict(a, case_id="removed")]})
+        current = self.save("current", {"suite_version": "1.1", "cases": [
+            b, dict(a, expected_passed=False, expected_rules={}), new]})
+        code, data = self.call("merge-suites", current, source, "--restore-labels")
+        self.assertEqual(code, 0)
+        self.assertEqual(data["cases"], [b, a, new])
+        out = self.root / "export"
+        out.write_bytes(b"prior")
+        for subset in [[dict(a, response={"flag": 1})], [dict(b, expected_passed=False)]]:
+            prior = self.save("prior", {"suite_version": "1.1", "cases": subset})
+            self.assertEqual(self.call("merge-suites", current, prior, "--restore-labels", "--output", str(out))[0], 2)
+            self.assertEqual(out.read_bytes(), b"prior")
+
+    def test_preserve_a_cited_representative_and_all_combined_assertions(self):
+        rule = {"passed": True, "reason_code": "RULE_SATISFIED"}
+        a = {"case_id": "a", "response": {}, "expected_passed": True, "expected_rules": {"first": rule}}
+        b = dict(a, case_id="b", response={"n": 1})
+        c = dict(a, case_id="c", expected_rules={"last": rule})
+        path = self.save("duplicates", {"suite_version": "1.1", "cases": [a, b, c]})
+        args = ["deduplicate-suite", path, "--combine-assertions", "--keep", "c"]
+        code, result = self.call(*args)
+        self.assertEqual(code, 0)
+        self.assertEqual(result["cases"], [b, dict(c, expected_rules={"first": rule, "last": rule})])
+        for key in ["a", "c", "unknown"]:
+            self.assertEqual(self.call(*args, "--keep", key)[0], 2)
+
     def test_inspect_suite_detects_an_impossible_pass_even_without_duplicate_inputs(self):
         case = {"case_id": "solo", "response": {"private": "omitted-value"}, "expected_passed": True,
                 "expected_rules": {"flag": {"passed": False, "reason_code": "FIELD_MISSING"}}}
