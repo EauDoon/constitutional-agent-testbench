@@ -240,6 +240,8 @@ def add_operation_parsers(subparsers: Any) -> None:
                                 help="export the remaining cases instead of the selection")
         if name == "merge-suites":
             mode = parser.add_mutually_exclusive_group()
+            mode.add_argument("--restore-labels", action="store_true",
+                              help="recover earlier labels on matching IDs with unchanged response data")
             mode.add_argument("--skip-identical", action="store_true",
                               help="retry an import, skipping only identical cases with the same ID")
             mode.add_argument("--apply-expectations", action="store_true",
@@ -274,6 +276,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--explain-conflicts", action="store_true",
                                 help="show which cases disagree on each rule, verdict or impossible pass")
         if name == "deduplicate-suite":
+            parser.add_argument("--keep", action="append", metavar="ID",
+                                help="keep this representative instead of the first duplicate, once per group")
             parser.add_argument("--combine-assertions", action="store_true",
                                 help="keep the first ID per response and combine compatible rule expectations")
         if name == "triage-suite":
@@ -346,11 +350,11 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
             return function(*inputs, restore_order=load(arguments.restore_order))
         return function(*inputs, skip_identical=arguments.skip_identical,
                         apply_expectations=arguments.apply_expectations,
-                        replace_expectations=arguments.replace_expectations)
+                        replace_expectations=arguments.replace_expectations, restore_labels=arguments.restore_labels)
     if arguments.command == "inspect-suite":
         return function(*inputs, explain_conflicts=arguments.explain_conflicts)
     if arguments.command == "deduplicate-suite":
-        return function(*inputs, combine_assertions=arguments.combine_assertions)
+        return function(*inputs, combine_assertions=arguments.combine_assertions, keep=arguments.keep)
     if arguments.command == "triage-suite":
         return function(*inputs, explain_assertions=arguments.explain_assertions,
                         group_assertions=arguments.group_assertions)
