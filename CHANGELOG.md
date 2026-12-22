@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Review label changes across unique possible case renames and distribute verdicts without splitting response groups.
+
 - Flag possible case renames and count assertion coverage by distinct response for each rule.
 
 - Recover earlier labels on unchanged responses and retain cited case IDs during deduplication.
