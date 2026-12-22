@@ -30,6 +30,34 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             code = main(arguments)
         return code, json.loads(out.getvalue() or err.getvalue())
 
+    def test_review_renames_only_when_unique_and_labels_changed(self):
+        def case(key, n, verdict=True):
+            return {"case_id": key, "response": {"n": n}, "expected_passed": verdict}
+
+        before = self.save("before", {"suite_version": "1.1", "cases": [
+            case("old", 1), case("x", 2), case("y", 2), case("stable", 3), case("same", 4)]})
+        after = self.save("after", {"suite_version": "1.1", "cases": [
+            case("new", 1, False), case("ambiguous", 2, False), case("stable", 3, False), case("other", 4)]})
+        args = ("select-changes", before, after)
+        self.assertEqual(self.call(*args, "--include-renames")[0], 2)
+        code, result = self.call(*args, "--expectations-only", "--include-renames")
+        self.assertEqual(code, 0)
+        self.assertEqual(result["cases"], [case("new", 1, False), case("stable", 3, False)])
+        self.assertEqual(self.call(*args, "--expectations-only")[1]["cases"], [case("stable", 3, False)])
+
+    def test_stratify_keeps_duplicate_groups_whole_and_spreads_verdicts(self):
+        cases = [{"case_id": key, "response": {"n": n}, "expected_passed": bool(n % 2)}
+                 for key, n in zip("abcdef", (1, 2, 1, 2, 3, 4))]
+        path = self.save("source", {"suite_version": "1.1", "cases": cases})
+        args = ("shard-suite", path, "-", "--stratify-groups")
+        for index, ids in enumerate(("acf", "bde")):
+            part = json.dumps({"count": 2, "index": index})
+            code, result = self.call(*args, stdin=part)
+            self.assertEqual(code, 0)
+            self.assertEqual(result["cases"], [c for c in cases if c["case_id"] in ids])
+        self.assertEqual(self.call(*args, "--balance-verdicts", stdin=part)[0], 2)
+        self.assertEqual(self.call(*args, stdin='{"count": 5, "index": 0}')[0], 2)
+
     def test_diff_surfaces_only_unique_response_matches_across_changed_ids(self):
         def case(key, value):
             return {"case_id": key, "response": {"omitted": value}, "expected_passed": True}

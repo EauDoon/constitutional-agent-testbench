@@ -120,15 +120,20 @@ def select_conflicts(suite: Any) -> dict[str, Any]:
 
 
 def select_changes(suite: Any, incoming: Any, *,
-                   removed: bool = False, expectations_only: bool = False) -> dict[str, Any]:
+                   removed: bool = False, expectations_only: bool = False,
+                   include_renames: bool = False) -> dict[str, Any]:
     """Export incoming additions and edits, or recover only removed original cases."""
     from .inspection import diff_suites
 
     changes = diff_suites(suite, incoming)
+    if include_renames and not expectations_only:
+        raise WorkflowInputError("Rename review requires --expectations-only.")
     if expectations_only:
         if removed:
             raise WorkflowInputError("Choose only one change selection mode.")
         labels = [row["case_id"] for row in changes["modified"] if "response" not in row["changed_fields"]]
+        if include_renames:
+            labels.extend(row["added_id"] for row in changes["possible_renames"] if row["changed_fields"])
         if not labels:
             raise WorkflowInputError("No expectation-only edits to export.")
         return select_suite(incoming, labels)
@@ -233,7 +238,8 @@ def capture_assertions(policy: Policy | dict[str, Any], suite: Any, *,
 
 
 def shard_suite(suite: Any, partition: Any, *,
-                group_responses: bool = False, balance_verdicts: bool = False) -> dict[str, Any]:
+                group_responses: bool = False, balance_verdicts: bool = False,
+                stratify_groups: bool = False) -> dict[str, Any]:
     """Select one shard in source order, optionally keeping equal responses together."""
     from .common import canonical_json
 
@@ -245,15 +251,15 @@ def shard_suite(suite: Any, partition: Any, *,
             or not 0 <= partition["index"] < partition["count"]):
         raise WorkflowInputError("Partition requires integer index and count; each shard must be nonempty.")
     index, count = partition["index"], partition["count"]
-    if balance_verdicts and group_responses:
-        raise WorkflowInputError("Choose either response groups or balanced verdicts.")
+    if sum((balance_verdicts, group_responses, stratify_groups)) > 1:
+        raise WorkflowInputError("Choose a single shard allocation method.")
     if balance_verdicts:
         # Deal passes, then failures without resetting the rotation. This balances
         # each verdict and the combined workload, even when one class is rare.
         cases = fixtures["cases"]
         order = sorted(range(len(cases)), key=lambda i: not cases[i]["expected_passed"])
         fixtures["cases"] = [cases[i] for i in sorted(order[index::count])]
-    elif group_responses:
+    elif group_responses or stratify_groups:
         groups: dict[str, list[int]] = {}
         for position, case in enumerate(fixtures["cases"]):
             groups.setdefault(canonical_json(case["response"]), []).append(position)
@@ -262,9 +268,19 @@ def shard_suite(suite: Any, partition: Any, *,
         # Stable ties use the first occurrence, then the lowest shard index.
         sizes = [0] * count
         selected: set[int] = set()
+        passed = [0] * count
         for positions in sorted(groups.values(), key=len, reverse=True):
-            target = sizes.index(min(sizes))
+            positives = sum(fixtures["cases"][i]["expected_passed"] for i in positions)
+            negatives = len(positions) - positives
+            if stratify_groups:
+                # Prefer empty shards. Minimize the increase in squared loads
+                # by verdict, then break ties by total size and shard index.
+                target = min(range(count), key=lambda j: (
+                    sizes[j] > 0, positives * passed[j] + negatives * (sizes[j] - passed[j]), sizes[j], j))
+            else:
+                target = sizes.index(min(sizes))
             sizes[target] += len(positions)
+            passed[target] += positives
             if target == index:
                 selected.update(positions)
         fixtures["cases"] = [case for pos, case in enumerate(fixtures["cases"]) if pos in selected]
