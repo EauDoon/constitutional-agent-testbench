@@ -229,7 +229,11 @@ when changing a policy because unedited cases may also behave differently.
 
 For a separate label review, run
 `select-changes before.json after.json --expectations-only --output labels.json`.
-This exports only existing IDs whose response stayed equal and whose verdict
+Add `--include-renames` to also review edited labels when the same response
+appears exactly once on each side under a removed ID and a new ID. These
+are possible renames. Check the pairing with `diff-suites` before acting.
+An unchanged label or ambiguous match does not qualify by this rule.
+Without that option, the export includes only existing IDs whose response stayed equal and whose verdict
 or rule expectations changed. Use the default export as well to review added
 cases and mixed edits. An empty selection or combining this with `--removed`
 exits 2 without writing.
@@ -273,6 +277,12 @@ Unknown IDs and empty results return exit 2 without replacing the output.
 zero-based; count cannot exceed case count. Every source case belongs to exactly
 one shard, and each shard is an executable nonempty suite. Partitioning depends
 on corpus order, so use the same corpus revision and count for every job.
+
+For grouped review with mixed verdicts, use `--stratify-groups` on every job.
+This standalone mode assigns the largest response groups first. It fills
+empty shards, then favors the smallest increase in squared pass and fail
+counts, with ties going to the smaller shard and then its lower index.
+A large group can still prevent exact balance. Source order is preserved.
 
 Add `--group-responses` on every job to keep equal responses with one reviewer.
 This lets `inspect-suite` catch conflicting expectations even when JSON object
