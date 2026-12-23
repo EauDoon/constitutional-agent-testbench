@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import os
+import re
+import textwrap
 import sys
 import unicodedata
 from pathlib import Path
@@ -21,12 +24,14 @@ from .common import (
     read_text_stream,
     stable_json,
     write_json,
+    write_text,
 )
 from .evaluator import evaluate_response
 from .policy import validate_policy
 from .precedence import check_order_conformance
 from .synthetic import generate_synthetic_cases
 from .authoring import lint_policy
+from .drafting import draft_policy
 from .explain import explain_response
 from .probes import generate_rule_probes
 from .suite import evaluate_suite
@@ -38,6 +43,7 @@ from .authorization import (DEFAULT_AUTHORIZATION_TTL_SECONDS, MAX_AUTHORIZATION
 from .decision_log import (DECISION_LOG_FORMATS, compare_decision_log, import_decision_log,
                            parse_decision_log_text)
 from . import advancement, joint, profiles
+from .rendering import FORMATS, render_evaluation, render_suite
 from .operations import COMMANDS, add_operation_parsers, run_operation
 
 
@@ -52,18 +58,83 @@ class _HelpRequested(Exception):
 
 
 def _usage_error_message(message: str) -> str:
-    """Map argparse failures onto stable, path-free usage errors."""
+    """Map argparse failures onto stable usage errors that never echo a token.
+
+    Option names, argument names and choices come from this module's own parser.
+    Whatever the caller typed stays out of the message.
+    """
 
     lowered = message.lower()
+    hint = "Use --help to inspect usage."
+    named = re.match(r"argument ([^:]+): ", message)
+    option = named.group(1) if named else None
     if "invalid choice" in lowered:
-        return "Unknown command. Use --help to list available commands."
+        if option not in (None, "COMMAND"):
+            # The rejected token precedes the last "choose from", so it cannot
+            # reach the choices taken here.
+            choices = message.rpartition("(choose from ")[2].rstrip(")").replace("'", "")
+            return f"{option} must be one of: {choices}. {hint}"
+        typed = re.search(r"invalid choice: '([^']*)'", message)
+        close = difflib.get_close_matches(typed.group(1), GROUPED_COMMANDS, n=1) if typed else []
+        suggestion = f" Did you mean {close[0]}?" if close else ""
+        return f"Unknown command.{suggestion} Use --help to list available commands."
     if "unrecognized arguments" in lowered:
-        return "Unknown option or extra argument. Use --help to inspect usage."
+        return f"Unknown option or extra argument. {hint}"
     if "required: command" in lowered:
         return "A command is required. Use --help to list available commands."
+    if "arguments are required: " in lowered:
+        return f"Missing required argument: {message.partition('required: ')[2]}. {hint}"
+    if option is not None and "expected" in lowered:
+        return f"Missing value for {option}. {hint}"
+    if option is not None and "invalid int value" in lowered:
+        return f"{option} must be a whole number. {hint}"
     if "required" in lowered or "expected" in lowered or "too few" in lowered:
-        return "Missing required argument. Use --help to inspect usage."
-    return "Command arguments are invalid. Use --help to inspect usage."
+        return f"Missing required argument. {hint}"
+    return f"Command arguments are invalid. {hint}"
+
+
+#: Top-level help, grouped by what the operator is trying to do. Groups marked
+#: True list names only, because they serve a specific longer workflow.
+COMMAND_GROUPS: tuple[tuple[str, bool, tuple[str, ...]], ...] = (
+    ("Start here", False, (
+        "draft-policy", "validate-policy", "evaluate", "explain", "run-suite", "witness-map",
+        "playground")),
+    ("Write a policy", False, (
+        "lint-policy", "inspect-policy", "check-order", "generate-synthetic", "generate-probes")),
+    ("Build a fixture suite", False, (
+        "import-responses", "validate-suite", "check-suite", "suite-coverage", "triage-suite",
+        "inspect-suite", "capture-assertions", "audit-assertions", "merge-suites",
+        "deduplicate-suite", "reduce-suite", "diff-suites", "shard-suite", "select-suite",
+        "select-outcomes", "select-changes", "select-conflicts", "select-unasserted")),
+    ("Prove that rules can fail", False, (
+        "witness-gate", "witness-subset", "witness-gate-suite")),
+    ("Change a policy safely", False, (
+        "compare-policies", "migration-expectations", "select-regressions",
+        "compare-witnesses", "compare-witness-gates", "witness-comparison-suite")),
+    ("Keep evidence others can recompute", False, (
+        "create-receipt", "verify-receipt", "create-suite-receipt", "verify-suite-receipt",
+        "create-replay", "replay")),
+    ("Work with other engines", False, (
+        "compare-decision-log", "import-decision-log", "authorize", "verify-authorization")),
+    ("Migration campaigns (docs/CAMPAIGNS.md)", True, (
+        "campaign-create", "campaign-enroll", "campaign-freeze", "campaign-run", "campaign-join",
+        "campaign-findings", "campaign-review", "campaign-close", "campaign-verify",
+        "campaign-compare", "campaign-impact", "campaign-preview", "campaign-extend",
+        "campaign-impact-close", "campaign-impact-verify")),
+    ("Policy revisions and succession (docs/REVISION-STUDIES.md)", True, (
+        "revision-study", "revision-verify", "revision-plan", "revision-apply",
+        "continuity-contract", "continuity-audit", "continuity-verify", "continuity-restore",
+        "succession-review", "succession-issue", "succession-verify")),
+    ("One policy for several consumers (docs/JOINT-QUALIFICATION.md)", True, (
+        "lineage-start", "lineage-append", "lineage-select", "lineage-check", "lineage-deliver",
+        "lineage-recover", "consumer-pack", "consumer-pin", "consumer-check", "consumer-verify",
+        "joint-roster", "joint-delivery", "joint-obligations", "joint-qualify", "joint-verify",
+        "joint-advance-evidence", "joint-advance-proof", "joint-advance-review",
+        "joint-advance-apply", "profile-catalog", "profile-request", "profile-plan",
+        "profile-verify", "profile-export", "profile-manifest", "handoff-locate",
+        "handoff-recover", "handoff-audit", "handoff-redeliver")),
+)
+GROUPED_COMMANDS = [name for _, _, names in COMMAND_GROUPS for name in names]
 
 
 class JsonArgumentParser(argparse.ArgumentParser):
@@ -101,12 +172,44 @@ class JsonArgumentParser(argparse.ArgumentParser):
         raise CliUsageError("Command arguments are invalid. Use --help to inspect usage.")
 
 
+class _TopLevelParser(JsonArgumentParser):
+    """Show the command list grouped by task instead of as one long run."""
+
+    def format_help(self) -> str:
+        commands = next(action for action in self._actions
+                        if isinstance(action, argparse._SubParsersAction))
+        purposes = {choice.dest: choice.help or "" for choice in commands._choices_actions}
+        options = self._get_formatter()
+        options.start_section("Options")
+        options.add_arguments(action for action in self._actions if action is not commands)
+        options.end_section()
+        column = 26
+        lines = [self.format_usage().rstrip(), "", self.description or "", ""]
+        for title, names_only, names in COMMAND_GROUPS:
+            lines.append(f"{title}:")
+            if names_only:
+                lines.extend(textwrap.wrap(", ".join(names), 78, initial_indent="  ",
+                                           subsequent_indent="  ", break_on_hyphens=False))
+            for name in () if names_only else names:
+                lead = f"  {name.ljust(column - 3)} " if len(name) < column - 2 else f"  {name}"
+                if len(name) >= column - 2:
+                    lines.append(lead)
+                    lead = ""
+                lines.extend(textwrap.wrap(purposes[name], 78, initial_indent=lead.ljust(column),
+                                           subsequent_indent=" " * column))
+            lines.append("")
+        lines.extend([options.format_help().rstrip(), "", textwrap.fill(self.epilog or "", 78)])
+        return "\n".join(lines) + "\n"
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    parser = JsonArgumentParser(
+    parser = _TopLevelParser(
         prog="constitutional-agent-testbench",
         description="Evaluate structured JSON responses against declared rules.",
         epilog=(
-            "Results are JSON on stdout. Controlled errors are JSON on stderr "
+            "Run COMMAND --help for its arguments. "
+            "Results are JSON on stdout; evaluate and run-suite also accept "
+            "--format text, markdown or junit. Controlled errors are JSON on stderr "
             "with exit code 2. Every JSON input path accepts '-' for "
             "standard input; at most one argument per command may use it. "
             "playground does not read '-' as standard input. Every command "
@@ -125,7 +228,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     # A metavar keeps the usage line and the listing heading readable; without it
     # argparse prints every command name twice in one brace-delimited run.
-    subparsers = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    subparsers = parser.add_subparsers(dest="command", required=True, metavar="COMMAND",
+                                       parser_class=JsonArgumentParser)
     add_operation_parsers(subparsers)
 
     for name, purpose in (
@@ -181,6 +285,23 @@ def _build_parser() -> argparse.ArgumentParser:
         if name != "generate-probes":
             command_parser.add_argument("--strict-exit", action="store_true",
                                         help="return 1 for a conflict or failed evaluation")
+
+    draft_parser = subparsers.add_parser(
+        "draft-policy",
+        help="Draft a starter policy from responses you already accept.",
+        description=(
+            "Read a JSON array of accepted responses and draft a policy that every one of "
+            "them passes. Fields present in all responses get a rule. With at least four "
+            "responses, repeated values can also become an allowed set. Review the draft: "
+            "it describes the sample, it does not prove the sample is right."
+        ),
+        allow_abbrev=False,
+    )
+    draft_parser.add_argument("responses", help="JSON array of responses, or - for standard input")
+    draft_parser.add_argument("--policy-id", metavar="ID", default="drafted-policy",
+                              help="policy_id for the draft (default drafted-policy)")
+    draft_parser.add_argument("--with-notes", action="store_true",
+                              help="wrap the policy with the fields that were left out and why")
 
     validate_parser = subparsers.add_parser(
         "validate-policy",
@@ -353,6 +474,16 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run the headless playground smoke check without opening a window",
     )
+    playground_parser.add_argument(
+        "--export-html",
+        metavar="PATH",
+        help="write the browser playground, with these documents loaded, to one offline HTML file",
+    )
+    for name in ("evaluate", "run-suite"):
+        subparsers.choices[name].add_argument(
+            "--format", choices=FORMATS, default="json",
+            help="json (default), text for a terminal, markdown for a job summary or junit for a "
+                 "test report; the exit code does not change")
     for name, command_parser in subparsers.choices.items():
         if name not in COMMANDS and name not in {"playground", "generate-synthetic"}:
             command_parser.add_argument("--output", metavar="PATH", help="atomically export JSON; never overwrite an input")
@@ -482,11 +613,16 @@ def _unknown_arguments(argv: Sequence[str] | None) -> bool:
 
 
 def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
-    if _unknown_arguments(argv):
-        raise CliUsageError(
-            "Unknown option or extra argument. Use --help to inspect usage."
-        )
-    parsed = _build_parser().parse_args(argv)
+    try:
+        parsed = _build_parser().parse_args(argv)
+    except CliUsageError as exc:
+        # argparse may report a missing argument first. Naming an unknown option
+        # needs extra parses, so only a rejected command line pays for them.
+        if _unknown_arguments(argv):
+            raise CliUsageError(
+                "Unknown option or extra argument. Use --help to inspect usage."
+            ) from exc
+        raise
     if parsed.command == "select-outcomes" and parsed.rule is not None:
         if len(parsed.rule) != 1:
             raise CliUsageError("Supply --rule only once for select-outcomes.")
@@ -543,7 +679,7 @@ def _guard_output(arguments):
         raise CliUsageError("--output writes a file and does not accept an empty path or '-'.")
     fields = (COMMANDS[arguments.command][0] if arguments.command in COMMANDS
               else ("policy", "response", "candidate", "suite", "receipt", "action",
-                    "decision", "trusted_keys", "private_key", "log", "baseline"))
+                    "decision", "trusted_keys", "private_key", "log", "baseline", "responses"))
     try:
         destination = Path(output)
         inputs = [getattr(arguments, field, None) for field in fields]
@@ -564,12 +700,30 @@ def _guard_output(arguments):
 
 
 def _load_json_argument(path: str) -> Any:
-    if path != "-":
-        return load_json(path)
-    # Python sets sys.stdin to None when descriptor 0 is closed at startup.
-    if sys.stdin is None:
-        raise JsonInputError("Standard input is closed, so '-' cannot be read.")
-    return load_json_stream(getattr(sys.stdin, "buffer", sys.stdin))
+    try:
+        if path != "-":
+            return load_json(path)
+        # Python sets sys.stdin to None when descriptor 0 is closed at startup.
+        if sys.stdin is None:
+            raise JsonInputError("Standard input is closed, so '-' cannot be read.")
+        return load_json_stream(getattr(sys.stdin, "buffer", sys.stdin))
+    except JsonInputError as exc:
+        exc.source = path
+        raise
+
+
+def _public_error(exc: TestbenchError, arguments: argparse.Namespace | None) -> dict[str, Any]:
+    """Add the name of the argument that failed to load, never its path."""
+
+    error = exc.public_error()
+    source = getattr(exc, "source", None)
+    if source is not None and arguments is not None:
+        names = [name for name, value in vars(arguments).items()
+                 if name != "command" and value == source]
+        # The same path given twice cannot be attributed to one argument.
+        if len(names) == 1:
+            error["argument"] = names[0]
+    return error
 
 
 def _load_text_argument(path: str) -> str:
@@ -618,13 +772,18 @@ def _release_failed_stream(stream) -> None:
 
 
 def _write_json_stream(stream, value: Any) -> None:
+    """Emit one stable JSON document. See ``_write_text_stream``."""
+
+    _write_text_stream(stream, stable_json(value))
+
+
+def _write_text_stream(stream, serialized: str) -> None:
     """Emit UTF-8 and LF without locale encoding or newline translation.
 
     Real process streams expose a binary buffer. Text-only streams remain
     supported for callers embedding main(), including StringIO captures.
     Raises _StreamUnavailable when the stream is closed or the write fails.
     """
-    serialized = stable_json(value)
     encoded = serialized.encode("utf-8")
     # Python sets a standard stream to None when its descriptor is closed at
     # startup; a broken pipe or full device fails the write or the flush.
@@ -701,7 +860,11 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
             raise CliUsageError(
                 "playground does not read policy or response JSON from standard input."
             )
-        from .playground import run_playground
+        from .playground import export_playground, run_playground
+        if arguments.export_html is not None:
+            if arguments.smoke_test:
+                raise CliUsageError("Choose either --smoke-test or --export-html.")
+            return export_playground(arguments.export_html, arguments.policy, arguments.response)
         return run_playground(arguments.policy, arguments.response, smoke_test=arguments.smoke_test)
     if arguments.command == "generate-synthetic" and arguments.output == "-":
         raise CliUsageError(
@@ -731,6 +894,9 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
         if sum(getattr(arguments, field) == "-" for field in fields) > 1:
             raise CliUsageError("Only one JSON input may be read from standard input per command.")
         return run_operation(arguments, _load_json_argument)
+    if arguments.command == "draft-policy":
+        return draft_policy(_load_json_argument(arguments.responses),
+                            policy_id=arguments.policy_id, with_notes=arguments.with_notes)
     input_paths = [getattr(arguments, field) for field in
                    ("policy", "response", "candidate", "suite", "receipt", "baseline")
                    if hasattr(arguments, field)]
@@ -790,18 +956,31 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command line interface and return a process exit code."""
 
+    arguments = None
     try:
         arguments = _parse_arguments(argv)
         _guard_output(arguments)
         result = _run_command(arguments)
+        style = getattr(arguments, "format", "json")
+        rendered = None
+        if style != "json":
+            render = render_evaluation if arguments.command == "evaluate" else render_suite
+            rendered = render(result, style)
         display = result
         if getattr(arguments, "output", None) is not None:
-            write_json(arguments.output, result)
+            if rendered is None:
+                write_json(arguments.output, result)
+            else:
+                write_text(arguments.output, rendered)
+                rendered = None
             display = {"output_written": True}
             if arguments.command == "generate-synthetic":
                 display["policy_id"] = result["policy_id"]
         try:
-            _write_json_stream(sys.stdout, display)
+            if rendered is None:
+                _write_json_stream(sys.stdout, display)
+            else:
+                _write_text_stream(sys.stdout, rendered)
         except _StreamUnavailable as exc:
             raise JsonOutputError(
                 "Unable to write the JSON result to standard output."
@@ -809,7 +988,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except _HelpRequested:
         return 0
     except TestbenchError as exc:
-        _write_error({"error": exc.public_error()})
+        _write_error({"error": _public_error(exc, arguments)})
         return 2
     except (OverflowError, RecursionError, TypeError, ValueError):
         _write_error({

@@ -1,3 +1,4 @@
+include action.yml
 include CHANGELOG.md
 include CONTRIBUTING.md
 include LICENSE
@@ -6,6 +7,7 @@ include PROVENANCE.md
 include README.md
 include SECURITY.md
 include src/constitutional_agent_testbench/py.typed
+include src/constitutional_agent_testbench/playground_page.html
 recursive-include evals *.py *.json
 recursive-include examples *.json *.jsonl
 recursive-include docs *.md *.html

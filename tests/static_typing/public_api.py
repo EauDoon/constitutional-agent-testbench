@@ -39,6 +39,7 @@ from constitutional_agent_testbench import (
     create_suite_receipt,
     deduplicate_suite,
     diff_suites,
+    draft_policy,
     evaluate_response,
     evaluate_suite,
     explain_response,
@@ -51,6 +52,8 @@ from constitutional_agent_testbench import (
     merge_suites,
     migration_expectations,
     reduce_suite,
+    render_evaluation,
+    render_suite,
     replay_bundle,
     select_outcomes,
     select_changes,
@@ -118,6 +121,7 @@ artifacts: list[dict[str, Any]] = [
     verify_suite_receipt(policy, suite, suite_receipt),
     replay_bundle(bundle),
     lint_policy(policy),
+    draft_policy([response], policy_id="drafted", with_notes=True),
     explain_response(policy, response),
     evaluate_suite(policy, suite),
     validate_suite(suite),
@@ -176,3 +180,6 @@ imported_log: dict[str, Any] = import_decision_log(log, log_format="opa")
 log_report: dict[str, Any] = compare_decision_log(policy, log, log_format="cedar",
                                                   input_path="context")
 log_error_code: str = DecisionLogInputError.code
+
+# Readable views of the two reports a person looks at most often.
+readable: str = render_evaluation(result, "text") + render_suite(evaluate_suite(policy, suite), "junit")

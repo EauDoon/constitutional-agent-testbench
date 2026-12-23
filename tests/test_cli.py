@@ -248,7 +248,7 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(stdout, "")
                 self.assertEqual(json.loads(stderr), unknown)
 
-    def test_real_flag_after_output_stays_a_missing_argument(self) -> None:
+    def test_real_flag_after_output_names_the_option_without_a_value(self) -> None:
         exit_code, stdout, stderr = run_cli(
             ["evaluate", str(POLICY), str(FAILING_RESPONSE), "--output", "--strict-exit"]
         )
@@ -256,17 +256,17 @@ class CliTests(unittest.TestCase):
         self.assertEqual(stdout, "")
         self.assertEqual(
             json.loads(stderr)["error"]["message"],
-            "Missing required argument. Use --help to inspect usage.",
+            "Missing value for --output. Use --help to inspect usage.",
         )
 
-    def test_valid_flag_without_positionals_stays_a_missing_argument(self) -> None:
+    def test_valid_flag_without_positionals_names_the_missing_arguments(self) -> None:
         exit_code, stdout, stderr = run_cli(["evaluate", "--strict-exit"])
 
         self.assertEqual(exit_code, 2)
         self.assertEqual(stdout, "")
         self.assertEqual(
             json.loads(stderr)["error"]["message"],
-            "Missing required argument. Use --help to inspect usage.",
+            "Missing required argument: policy, response. Use --help to inspect usage.",
         )
 
     def test_missing_required_argument_uses_the_json_error_contract(self) -> None:
@@ -279,7 +279,7 @@ class CliTests(unittest.TestCase):
             {
                 "error": {
                     "code": "INVALID_COMMAND",
-                    "message": "Missing required argument. Use --help to inspect usage.",
+                    "message": "Missing required argument: policy. Use --help to inspect usage.",
                 }
             },
         )
