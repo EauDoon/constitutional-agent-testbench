@@ -34,6 +34,16 @@ edited responses and new cases stay intact. Deleted cases stay deleted.
 Both suites must use the same version. No matching response or conflicting
 expectations stop the export. Review the result with `diff-suites`.
 
+If you reviewed a possible rename in `diff-suites earlier.json current.json`,
+add `--rename OLD NEW` to `--restore-labels` for that pair. Repeat for distinct
+pairs. Only unique unchanged response matches qualify. The recovered case
+keeps its new ID. An ambiguous pair stops the entire export.
+
+Add `--require-consistent` to `merge-suites` to check the combined labels
+before writing. This also works with `--restore-order SOURCE` when different
+reviewers labelled the same response under different IDs. A contradiction
+exits 2 and leaves the destination alone.
+
 ### Retry an import or apply a review
 
 Use `merge-suites original.json batch.json --skip-identical --output joined.json`
