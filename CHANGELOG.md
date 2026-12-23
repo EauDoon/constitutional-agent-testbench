@@ -11,6 +11,18 @@ original wording.
 
 ## [Unreleased]
 
+### First use
+
+- Try a policy in a browser. `docs/playground.html` is one offline page that edits a policy, a response and a suite, marks each failure on its line and shows which rules reject a case on their own. `playground --export-html PATH` writes it with your documents loaded.
+
+- Start from data with `draft-policy`, which drafts a policy that accepts every response you supply.
+
+- Run the checks as a GitHub Action. `action.yml` checks a response, a suite or both, writes a job summary and can require a case of its own for every rule with `prove-rules`.
+
+- Read results faster with `evaluate` and `run-suite` `--format text`, `markdown` or `junit`. JSON stays the default.
+
+- Find a command by task: `--help` groups all commands instead of listing them in one run.
+
 ### Corpus review
 
 - Keep join keys out of imported responses and select cases meeting any or all requested rule outcomes.
@@ -55,6 +67,11 @@ original wording.
 
 ### Fixed
 
+- A bad option value no longer reports "Unknown command". Usage errors name the option or the missing argument, and a mistyped command gets a suggestion.
+- Unreadable or malformed JSON names the command argument that failed, with the line and column.
+- `explain` lists the failing item positions of an `each` rule and says which side of a `compare` rule is missing.
+- The command line builds its parser once per call instead of three times, which removes about 25 ms from every command.
+- The release guide no longer describes 0.7.0 as the next release.
 - Incomplete witness exports now identify every affected rule and specify which kind of fixture is missing.
 
 ### Added

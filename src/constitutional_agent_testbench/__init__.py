@@ -15,6 +15,7 @@ from .precedence import (
 )
 from .synthetic import SyntheticGenerationError, generate_synthetic_cases
 from .authoring import AuthoringLimitError, lint_policy
+from .drafting import draft_policy
 from .explain import explain_response
 from .suite import SuiteInputError, evaluate_suite, validate_suite
 from .coverage import suite_coverage
@@ -44,6 +45,7 @@ from .witness import (
     compare_witness_gates, compare_witnesses, witness_comparison_suite, witness_gate,
     witness_gate_suite, witness_map, witness_subset,
 )
+from .rendering import render_evaluation, render_suite
 
 __all__ = [
     "compare_witness_gates", "compare_witnesses", "witness_comparison_suite", "witness_gate", "witness_gate_suite", "witness_map", "witness_subset",
@@ -91,6 +93,9 @@ __all__ = [
     "SuiteInputError",
     "ReceiptInputError",
     "lint_policy",
+    "draft_policy",
+    "render_evaluation",
+    "render_suite",
     "explain_response",
     "evaluate_suite",
     "validate_suite",

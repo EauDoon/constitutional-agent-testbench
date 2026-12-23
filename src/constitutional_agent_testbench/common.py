@@ -38,6 +38,21 @@ class JsonInputError(TestbenchError):
 
     code = "INVALID_JSON_INPUT"
 
+    #: Where parsing stopped, when the parser reports a position. Line and column
+    #: are one-based and never include input content.
+    line: int | None = None
+    column: int | None = None
+    #: The path or ``-`` the caller asked for. Kept off the public error; the
+    #: command line maps it back to an argument name.
+    source: str | None = None
+
+    def public_error(self) -> dict[str, Any]:
+        error = super().public_error()
+        if self.line is not None:
+            error["line"] = self.line
+            error["column"] = self.column
+        return error
+
 
 class JsonOutputError(TestbenchError):
     """Raised when an output file cannot be written."""
@@ -157,7 +172,10 @@ def parse_json_text(text: str) -> Any:
             parse_constant=_reject_non_finite,
         )
     except (json.JSONDecodeError, RecursionError, ValueError) as exc:
-        raise JsonInputError("The requested input is not valid strict JSON.") from exc
+        error = JsonInputError("The requested input is not valid strict JSON.")
+        if isinstance(exc, json.JSONDecodeError):
+            error.line, error.column = exc.lineno, exc.colno
+        raise error from exc
 
     try:
         ensure_json_value(value, label="JSON input")
@@ -190,10 +208,19 @@ def stable_json(value: Any) -> str:
 def write_json(path: str | Path, value: Any) -> None:
     """Write stable UTF-8 JSON to an explicitly requested destination."""
 
-    destination = Path(path)
-    temporary = None
     try:
         serialized = stable_json(value)
+    except (OverflowError, RecursionError, TypeError, ValueError) as exc:
+        raise JsonOutputError("Unable to write the requested JSON output.") from exc
+    write_text(path, serialized)
+
+
+def write_text(path: str | Path, serialized: str) -> None:
+    """Atomically write UTF-8 text to an explicitly requested destination."""
+
+    temporary = None
+    try:
+        destination = Path(path)
         permissions = 0o600
         try:
             existing = destination.lstat()
