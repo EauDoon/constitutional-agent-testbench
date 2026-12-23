@@ -30,6 +30,46 @@ class CorpusAuthoringCliTests(unittest.TestCase):
             code = main(arguments)
         return code, json.loads(out.getvalue() or err.getvalue())
 
+    def test_restore_reviewed_rename_keeps_current_identity_and_skips_unrelated_edits(self):
+        old = suite()
+        now = suite()
+        now["cases"][0].update(case_id="renamed", expected_passed=False)
+        now["cases"][1]["response"] = {"edited": True}
+        path = self.save("current", now)
+        args = ("merge-suites", path, self.suite, "--restore-labels")
+        move = ("--rename", "pass", "renamed")
+        self.assertFalse(self.call(*args)[1]["cases"][0]["expected_passed"])
+        code, restored = self.call(*args, *move)
+        self.assertEqual(code, 0)
+        now["cases"][0]["expected_passed"] = True
+        self.assertEqual(restored, now)
+        for extra in [move + move, ("--rename", "missing", "renamed")]:
+            self.assertEqual(self.call(*args, *extra)[0], 2)
+        self.assertEqual(self.call(*args[:-1], *move)[0], 2)
+        old["cases"].append(dict(old["cases"][0], case_id="duplicate"))
+        self.assertEqual(self.call("merge-suites", path, self.save("ambiguous", old),
+                                   "--restore-labels", *move)[0], 2)
+
+    def test_require_consistent_before_publishing_assembled_shards(self):
+        case = suite()["cases"][0]
+        peer = dict(case, case_id="peer")
+        def save(name, *cases):
+            return self.save(name, {"suite_version": "1.0", "cases": list(cases)})
+        source = save("source", peer, case)
+        left = save("left", case)
+        right = save("right", dict(peer, expected_passed=False))
+        dest = self.root / "existing"
+        dest.write_text("preserve", encoding="utf-8")
+        for options in [(), ("--restore-order", source), ("--skip-identical",)]:
+            args = ("merge-suites", left, right, *options)
+            self.assertEqual(self.call(*args)[0], 0)
+            self.assertEqual(self.call(*args, "--require-consistent", "--output", str(dest))[0], 2)
+            self.assertEqual(dest.read_text(encoding="utf-8"), "preserve")
+        code, restored = self.call("merge-suites", left, save("fixed", peer), "--restore-order", source,
+                                   "--require-consistent")
+        self.assertEqual(code, 0)
+        self.assertEqual(restored["cases"], [peer, case])
+
     def test_review_renames_only_when_unique_and_labels_changed(self):
         def case(key, n, verdict=True):
             return {"case_id": key, "response": {"n": n}, "expected_passed": verdict}

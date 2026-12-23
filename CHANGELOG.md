@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Restore labels across explicitly reviewed renames and check assembled shards for contradictions before writing.
+
 - Review label changes across unique possible case renames and distribute verdicts without splitting response groups.
 
 - Flag possible case renames and count assertion coverage by distinct response for each rule.

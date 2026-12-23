@@ -239,6 +239,10 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--exclude", action="store_true",
                                 help="export the remaining cases instead of the selection")
         if name == "merge-suites":
+            parser.add_argument("--rename", action="append", nargs=2, metavar=("OLD", "NEW"),
+                                help="restore labels for a reviewed unique rename with --restore-labels")
+            parser.add_argument("--require-consistent", action="store_true",
+                                help="stop before export if the merged expectations contradict each other")
             mode = parser.add_mutually_exclusive_group()
             mode.add_argument("--restore-labels", action="store_true",
                               help="recover earlier labels on matching IDs with unchanged response data")
@@ -352,10 +356,12 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
         return function(*inputs, with_peers=arguments.with_peers, exclude=arguments.exclude)
     if arguments.command == "merge-suites":
         if arguments.restore_order is not None:
-            return function(*inputs, restore_order=load(arguments.restore_order))
+            return function(*inputs, restore_order=load(arguments.restore_order),
+                            renames=arguments.rename, require_consistent=arguments.require_consistent)
         return function(*inputs, skip_identical=arguments.skip_identical,
                         apply_expectations=arguments.apply_expectations,
-                        replace_expectations=arguments.replace_expectations, restore_labels=arguments.restore_labels)
+                        replace_expectations=arguments.replace_expectations, restore_labels=arguments.restore_labels,
+                        renames=arguments.rename, require_consistent=arguments.require_consistent)
     if arguments.command == "inspect-suite":
         return function(*inputs, explain_conflicts=arguments.explain_conflicts)
     if arguments.command == "deduplicate-suite":
