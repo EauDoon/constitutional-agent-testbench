@@ -351,6 +351,12 @@ for that rule participate. Both the result and reason code must match.
 Other rules and the overall verdict do not affect selection. The output
 retains full cases in source order.
 
+For multiple rules use `--any-rule ready --any-rule complete` to take
+the union, or `--all-rule ready --all-rule complete` to require both.
+Each rule must be distinct and present in the policy. For `"matched"`
+and `"mismatched"`, an unasserted rule satisfies neither condition.
+Other asserted rules can still qualify a case for the union.
+
 ## Remove duplicate fixtures
 
 `deduplicate-suite suite.json --output unique.json` retains the first case for
@@ -448,6 +454,11 @@ must contain valid case ID strings. Responses retain every field, including
 the ticket, in input order. Verdict keys must match the IDs exactly. Missing,
 duplicate or extra IDs stop the import. Choose IDs suitable for sharing
 because case IDs appear in reports.
+
+When the top-level ticket is only a join key, add `--drop-id-field` to
+`--id-field ticket`. The case keeps its ID and verdict, but the evaluated
+response omits the top-level ticket. Nested fields remain intact. The
+import still checks the complete label mapping before writing.
 
 ## Verify an installed package with a Unicode corpus
 

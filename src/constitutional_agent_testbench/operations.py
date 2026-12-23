@@ -255,6 +255,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             mode.add_argument("--restore-order", action="append", metavar="SOURCE",
                               help="restore source suite order and check complete unchanged response coverage")
         if name == "import-responses":
+            parser.add_argument("--drop-id-field", action="store_true",
+                                help="omit the top-level join field from the evaluated response")
             parser.add_argument("--id-field", action="append", metavar="KEY",
                                 help="use this top-level string field to join verdicts by ID")
         if name == "select-unasserted":
@@ -264,8 +266,13 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--rule", action="append", metavar="ID",
                                 help="capture this rule while retaining other assertions, repeat for distinct rules")
         if name == "select-outcomes":
-            parser.add_argument("--rule", action="append", metavar="ID",
-                                help="select by one rule, excluding unasserted cases from matched and mismatched")
+            mode = parser.add_mutually_exclusive_group()
+            mode.add_argument("--rule", action="append", metavar="ID",
+                              help="select by one rule, excluding unasserted cases from matched and mismatched")
+            mode.add_argument("--any-rule", action="append", metavar="ID",
+                              help="select cases where any named rule has the requested outcome, repeat for more rules")
+            mode.add_argument("--all-rule", action="append", metavar="ID",
+                              help="require the outcome on every named rule, repeat for more rules")
         if name == "select-changes":
             parser.add_argument("--novel-responses", action="store_true",
                                 help="replay incoming cases with response content absent from the earlier suite")
@@ -341,15 +348,16 @@ def add_operation_parsers(subparsers: Any) -> None:
 def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> Any:
     fields, function, _ = COMMANDS[arguments.command]
     inputs = (load(getattr(arguments, field)) for field in fields)
-    if arguments.command == "import-responses" and arguments.id_field is not None:
-        if len(arguments.id_field) != 1:
+    if arguments.command == "import-responses":
+        if arguments.id_field is not None and len(arguments.id_field) != 1:
             from .workflow import WorkflowInputError
             raise WorkflowInputError("Supply one ID field for the response batch.")
-        return function(*inputs, id_field=arguments.id_field[0])
+        return function(*inputs, id_field=arguments.id_field[0] if arguments.id_field else None,
+                        drop_id_field=arguments.drop_id_field)
     if arguments.command in ("capture-assertions", "select-unasserted"):
         return function(*inputs, rules=arguments.rule)
     if arguments.command == "select-outcomes":
-        return function(*inputs, rule=arguments.rule)
+        return function(*inputs, rule=arguments.rule, any_rules=arguments.any_rule, all_rules=arguments.all_rule)
     if arguments.command == "select-changes":
         return function(*inputs, removed=arguments.removed, expectations_only=arguments.expectations_only,
                         include_renames=arguments.include_renames, novel_responses=arguments.novel_responses)
