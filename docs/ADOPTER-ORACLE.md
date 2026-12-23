@@ -10,7 +10,7 @@ queued action executes, and this is not evidence from a production adopter.
 An independent AI review agent authored the policies, both suites, and migration
 expectations on 02-10-2026 before running any evaluator against these cases. The
 review used the public rule and report contracts at commit
-`99c53f96ed7e746c2298e803960c78f6d591b6c8`, including `evaluator.py`, `compare.py`,
+`e744fe104491a843dd3f551c024060ecccf46fb7`, including `evaluator.py`, `compare.py`,
 `suite.py`, and existing policy/assertion examples. No evaluator or
 `capture-assertions` output supplied the expected answers. This separates
 expectation authoring from execution; the oracle is AI-authored, not a human or
