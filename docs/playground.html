@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Check a JSON response against a policy in the browser. Nothing you type leaves the page.">
+<meta name="color-scheme" content="light dark">
+<title>Policy playground: Constitutional Agent Testbench</title>
+<!-- Icons: Phosphor Icons, used under this license.
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<style>
+:root{
+  --paper:#f3f5f7;--sheet:#ffffff;--sunk:#e9edf0;--ink:#14191d;--dim:#4d5a64;--rule:#ccd4da;
+  --accent:#1a56c4;--on-accent:#ffffff;--pass:#0f6b45;--fail:#b3261e;--fail-wash:#fbe9e7;--fail-solid:#b3261e;--on-fail:#ffffff;
+  --key:#1a4f9c;--text:#7a4a06;--literal:#7b2a8c;--select:#cfe0fb;
+  --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:"Segoe UI Variable Text",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --radius:6px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --paper:#0f1316;--sheet:#161b20;--sunk:#1d242a;--ink:#e8edf0;--dim:#a3b0ba;--rule:#323c45;
+  --accent:#8ab6ff;--on-accent:#0b1a33;--pass:#6fd6a4;--fail:#ff9d92;--fail-wash:#3a1e1c;--fail-solid:#ff9d92;--on-fail:#2c0b08;
+  --key:#9cc3ff;--text:#ecc27f;--literal:#dda6ee;--select:#29456f;color-scheme:dark}}
+:root[data-theme=dark]{
+  --paper:#0f1316;--sheet:#161b20;--sunk:#1d242a;--ink:#e8edf0;--dim:#a3b0ba;--rule:#323c45;
+  --accent:#8ab6ff;--on-accent:#0b1a33;--pass:#6fd6a4;--fail:#ff9d92;--fail-wash:#3a1e1c;--fail-solid:#ff9d92;--on-fail:#2c0b08;
+  --key:#9cc3ff;--text:#ecc27f;--literal:#dda6ee;--select:#29456f;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}
+a{color:var(--accent);text-underline-offset:3px}
+h1,h2,p{margin:0}
+h1{font-size:1.75rem;line-height:1.15;letter-spacing:-.02em;font-weight:650;text-wrap:balance}
+h2{font-size:1.125rem;line-height:1.3;font-weight:650}
+code{font-family:var(--mono);font-size:.92em}
+button,select,input{font:inherit;color:inherit}
+button,select,input,.file{min-height:38px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--sheet);padding:7px 12px}
+button,.file{cursor:pointer;font-weight:550;white-space:nowrap}
+button:hover,.file:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible,.file:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.icon{width:1em;height:1em;fill:currentColor;flex:none;vertical-align:-.125em}
+.jump{position:absolute;left:-999px}.jump:focus{left:12px;top:12px;background:var(--sheet);padding:8px 12px;z-index:9}
+.wrap{width:min(1560px,100% - 40px);margin-inline:auto}
+.bar{display:flex;align-items:center;gap:20px;min-height:60px}
+.bar b{font-weight:650;margin-right:auto}
+.bar button{padding:8px;min-width:38px;display:grid;place-items:center}
+.head{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;padding:20px 0 20px}
+.head p{color:var(--dim);max-width:62ch;margin-top:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.field{display:grid;gap:4px}
+.field span{font-size:.8125rem;color:var(--dim)}
+.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;border:0}
+
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr) minmax(340px,.82fr);border:1px solid var(--rule);border-radius:var(--radius);background:var(--sheet);overflow:clip}
+.pane{display:grid;grid-template-rows:auto minmax(0,1fr);height:clamp(420px,calc(100dvh - 250px),760px);min-width:0}
+.pane+.pane{border-left:1px solid var(--rule)}
+.pane>header{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--rule)}
+.pane>header p{margin-left:auto;color:var(--dim);font-size:.8125rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane>header p.bad{color:var(--fail)}
+.editor{position:relative;overflow:auto;font:13px/21px var(--mono);tab-size:2;overscroll-behavior:contain}
+.sheet{position:relative;min-width:100%;width:max-content;min-height:100%;padding:10px 0}
+.line{display:flex;height:21px;padding-right:20px;white-space:pre}
+.line i{position:sticky;left:0;z-index:1;flex:none;width:52px;padding-right:12px;text-align:right;font-style:normal;color:var(--dim);background:var(--sheet);user-select:none}
+.line.hit{background:var(--fail-wash)}.line.hit i{background:var(--fail-wash);color:var(--fail);font-weight:700}
+.line.mark,.line.mark i{background:var(--select)}
+.line em{font:12px/21px var(--sans);font-style:normal;color:var(--fail);margin-left:28px;font-weight:550}
+.k{color:var(--key)}.s{color:var(--text)}.l{color:var(--literal)}
+textarea{position:absolute;inset:0;padding:10px 20px 10px 52px;margin:0;border:0;resize:none;overflow:hidden;background:none;color:transparent;caret-color:var(--ink);font:inherit;tab-size:2;white-space:pre;outline-offset:-2px;border-radius:0}
+textarea::selection{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+.plain textarea{color:var(--ink)}.plain .t{visibility:hidden}
+
+.result{overflow:auto;padding:16px;overscroll-behavior:contain}
+.verdict{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.verdict svg{width:72px;height:72px;flex:none}
+.verdict strong{display:block;font-size:1.5rem;line-height:1.15;letter-spacing:-.015em}
+.verdict p{color:var(--dim)}
+.seg{fill:none;stroke-width:11}
+.seg.pass{stroke:var(--pass)}.seg.fail{stroke:var(--fail)}.seg.skip{stroke:var(--rule)}
+.rules{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rules button{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 8px;width:100%;min-height:0;text-align:left;background:none;border-color:transparent;padding:8px;font-weight:400;white-space:normal}
+.rules button:hover{background:var(--sunk);border-color:transparent}
+.rules button[aria-pressed=true]{background:var(--sunk);border-color:var(--accent)}
+.rules b{font:600 13px/20px var(--mono);overflow-wrap:anywhere}
+.rules .icon{margin-top:2px;width:16px;height:16px}
+.rules small{grid-column:2;font-size:.875rem;line-height:1.4;color:var(--dim);overflow-wrap:anywhere}
+.rules .fail small{color:var(--ink)}
+.pass>.icon,td.pass .icon{color:var(--pass)}.fail>.icon{color:var(--fail)}.skip>.icon{color:var(--dim)}
+.problem{border:1px solid var(--fail);background:var(--fail-wash);border-radius:var(--radius);padding:12px 16px}
+.problem strong{display:block}.problem button{margin-top:10px}
+
+section.block{padding:44px 0 0}
+.block>div:first-child{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.block>div:first-child p{color:var(--dim);max-width:68ch;margin-top:4px}
+.scroll{overflow:auto;border:1px solid var(--rule);border-radius:var(--radius);background:var(--sheet);max-height:70dvh}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:.875rem}
+th,td{padding:8px 12px;text-align:left;vertical-align:middle}
+thead th{position:sticky;top:0;z-index:2;background:var(--sheet);border-bottom:1px solid var(--rule);font:600 12px/17px var(--mono);vertical-align:bottom;min-width:104px;max-width:170px;overflow-wrap:anywhere}
+thead th.plainhead{font:600 .8125rem/1.3 var(--sans);min-width:92px}
+tbody th,thead th:first-child,tfoot th{position:sticky;left:0;background:var(--sheet);z-index:1;border-right:1px solid var(--rule)}
+thead th:first-child{z-index:3}
+tbody th{font-weight:400;padding:3px 6px;min-width:200px;max-width:300px}
+tbody th button{border:0;background:none;padding:5px 6px;min-height:30px;width:100%;text-align:left;font:13px/20px var(--mono);white-space:normal;overflow-wrap:anywhere}
+tbody tr:hover>*{background:var(--sunk)}
+tbody tr[aria-current]>*{background:var(--select)}
+td.cell .icon{width:15px;height:15px}
+td.skip{color:var(--dim)}
+td.alone span,.legend .alone span{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:var(--radius);background:var(--fail-solid);color:var(--on-fail)}
+td.shared .icon,.legend .shared .icon{color:var(--fail)}
+td.wrong,.wrong{color:var(--fail);font-weight:600}
+tfoot th,tfoot td{border-top:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}
+tfoot th{font-weight:600}
+tfoot td{font-size:.8125rem;line-height:1.35}
+tfoot td.gap{color:var(--fail);font-weight:600}
+td .remove{min-height:30px;padding:3px 9px;font-size:.8125rem}
+.legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;color:var(--dim);font-size:.8125rem}
+.legend span{display:inline-flex;gap:7px;align-items:center}
+.empty{padding:32px 24px;max-width:64ch;color:var(--dim)}
+.add{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.add input{width:220px}
+.ship{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+figure{margin:0;border:1px solid var(--rule);border-radius:var(--radius);background:var(--sheet);min-width:0}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule);font-weight:600}
+pre{margin:0;padding:14px 16px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/20px var(--mono)}
+footer{margin-top:52px;border-top:1px solid var(--rule);padding:20px 0 32px;color:var(--dim)}
+footer p{max-width:80ch}
+.status{position:fixed;right:20px;bottom:20px;background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:var(--radius);z-index:8;max-width:min(420px,100% - 40px)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.drop .desk{outline:3px dashed var(--accent);outline-offset:4px}
+@media (max-width:1180px){
+  .desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pane{height:460px}
+  .pane.out{grid-column:1/-1;border-left:0;border-top:1px solid var(--rule);height:auto;order:-1}
+  .pane.out .result{max-height:none}
+  .rules{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+}
+@media (max-width:760px){
+  .wrap{width:min(100% - 32px,1560px)}
+  .desk,.ship{grid-template-columns:minmax(0,1fr)}
+  .pane+.pane{border-left:0;border-top:1px solid var(--rule)}
+  .pane.out{border-top:0}
+  .pane{height:380px}
+  .bar{gap:14px}.bar b{line-height:1.2}
+  .rules{grid-template-columns:minmax(0,1fr)}
+  .field select{max-width:100%}
+  tbody th{min-width:140px;max-width:170px}
+  .add,.add .field,.add input{width:100%}
+}
+@media (max-width:400px){.line i{width:40px;padding-right:8px}textarea{padding-left:40px}}
+</style>
+</head>
+<body>
+<a class="jump" href="#desk">Go to the editors</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol><symbol id="i-x" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></symbol><symbol id="i-minus" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z"/></symbol><symbol id="i-sun" viewBox="0 0 256 256"><path d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/></symbol><symbol id="i-moon" viewBox="0 0 256 256"><path d="M236.37,139.4a12,12,0,0,0-12-3A84.07,84.07,0,0,1,119.6,31.59a12,12,0,0,0-15-15A108.86,108.86,0,0,0,49.69,55.07,108,108,0,0,0,136,228a107.09,107.09,0,0,0,64.93-21.69,108.86,108.86,0,0,0,38.44-54.94A12,12,0,0,0,236.37,139.4Zm-49.88,47.74A84,84,0,0,1,68.86,69.51,84.93,84.93,0,0,1,92.27,48.29Q92,52.13,92,56A108.12,108.12,0,0,0,200,164q3.87,0,7.71-.27A84.79,84.79,0,0,1,186.49,187.14Z"/></symbol></svg>
+<div class="wrap">
+<nav class="bar" aria-label="Project">
+  <b>Constitutional Agent Testbench</b>
+  <a href="https://github.com/EauDoon/constitutional-agent-testbench#readme">Guide</a>
+  <a href="https://github.com/EauDoon/constitutional-agent-testbench">Source</a>
+  <button type="button" id="theme" aria-label="Switch to dark theme"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+</nav>
+<main>
+<noscript><p class="problem">The playground evaluates policies with JavaScript, which is off in this browser. The command line tool does the same work.</p></noscript>
+<div class="head">
+  <div><h1>Check a response against its policy</h1>
+  <p>Edit either side. Every rule reports what it found, on the line where it found it. Your documents stay in this tab.</p></div>
+  <div class="tools">
+    <label class="field"><span>Example</span><select id="example"></select></label>
+    <label class="file">Open files<input id="open" type="file" accept=".json,application/json" multiple></label>
+    <button type="button" id="save-policy">Save policy</button>
+  </div>
+</div>
+<div class="desk" id="desk">
+  <section class="pane" aria-labelledby="policy-title">
+    <header><h2 id="policy-title">Policy</h2><p id="policy-note"></p></header>
+    <div class="editor" id="policy-editor"><div class="sheet"><div class="back" aria-hidden="true"></div>
+    <textarea id="policy" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Policy JSON" aria-describedby="policy-note"></textarea></div></div>
+  </section>
+  <section class="pane" aria-labelledby="response-title">
+    <header><h2 id="response-title">Response</h2><p id="response-note"></p></header>
+    <div class="editor" id="response-editor"><div class="sheet"><div class="back" aria-hidden="true"></div>
+    <textarea id="response" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Response JSON" aria-describedby="response-note"></textarea></div></div>
+  </section>
+  <section class="pane out" aria-labelledby="result-title">
+    <header><h2 id="result-title">Result</h2></header>
+    <div class="result" id="result"></div>
+  </section>
+</div>
+
+<section class="block" aria-labelledby="suite-title">
+  <div><div><h2 id="suite-title">Can every rule catch a failure?</h2>
+  <p>A passing example proves little. Keep a suite of cases, and give each rule one case that it rejects on its own.</p></div>
+  <form class="add" id="add">
+    <label class="field"><span>Name this response</span><input id="case-id" autocomplete="off" spellcheck="false" maxlength="128"></label>
+    <label class="field"><span>It should be</span><select id="case-expected"><option value="true">accepted</option><option value="false">rejected</option></select></label>
+    <button type="submit" class="primary">Add case</button>
+    <button type="button" id="save-suite">Save suite</button>
+  </form></div>
+  <div id="suite"></div>
+</section>
+
+<section class="block" aria-labelledby="ship-title">
+  <div><div><h2 id="ship-title">Run the same checks in your pipeline</h2>
+  <p>Save the policy and the suite next to your code. The command line tool and this page give the same results.</p></div></div>
+  <div class="ship">
+    <figure><figcaption>GitHub Actions<button type="button" data-copy="workflow">Copy</button></figcaption><pre id="workflow" tabindex="0"></pre></figure>
+    <figure><figcaption>Terminal<button type="button" data-copy="terminal">Copy</button></figcaption><pre id="terminal" tabindex="0"></pre></figure>
+  </div>
+</section>
+</main>
+<footer><p>The playground checks declared fields. It does not judge whether an answer is true or safe. This page makes no network requests and stores nothing: reload it and your edits are gone.</p></footer>
+</div>
+<p class="vh" id="announce" role="status"></p>
+<!-- BEGIN examples -->
+<script id="examples" type="application/json">[
+{
+"title": "Release approval",
+"policy": "{\n  \"schema_version\": \"1.0\",\n  \"policy_id\": \"synthetic-release-approval-v1\",\n  \"rules\": [\n    {\n      \"kind\": \"required_field\",\n      \"path\": \"summary\",\n      \"rule_id\": \"summary-present\"\n    },\n    {\n      \"kind\": \"one_of\",\n      \"path\": \"status\",\n      \"rule_id\": \"status-approved\",\n      \"values\": [\n        \"approved\"\n      ]\n    },\n    {\n      \"kind\": \"false\",\n      \"path\": \"dry_run\",\n      \"rule_id\": \"dry-run-false\"\n    },\n    {\n      \"kind\": \"empty_list\",\n      \"path\": \"queued_actions\",\n      \"rule_id\": \"queue-empty\"\n    }\n  ]\n}\n",
+"response": "{\n  \"summary\": \"Synthetic release approval example.\",\n  \"status\": \"approved-with-conditions\",\n  \"dry_run\": false,\n  \"queued_actions\": [\n    \"synthetic-deploy\"\n  ]\n}",
+"suite": "{\n  \"suite_version\": \"1.1\",\n  \"cases\": [\n    {\n      \"case_id\": \"approved\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved\",\n        \"dry_run\": false,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": true,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"conditional-status\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved-with-conditions\",\n        \"dry_run\": false,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_ALLOWED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"conditional-status-with-queue\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved-with-conditions\",\n        \"dry_run\": false,\n        \"queued_actions\": [\n          \"synthetic-deploy\"\n        ]\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_ALLOWED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_EMPTY_LIST\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"missing-summary\",\n      \"response\": {\n        \"status\": \"approved\",\n        \"dry_run\": false,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": false,\n          \"reason_code\": \"FIELD_MISSING\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"null-summary-is-present\",\n      \"response\": {\n        \"summary\": null,\n        \"status\": \"approved\",\n        \"dry_run\": false,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": true,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"zero-is-not-false\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved\",\n        \"dry_run\": 0,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_FALSE\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"string-false-is-not-false\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved\",\n        \"dry_run\": \"false\",\n        \"queued_actions\": []\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_FALSE\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"true-is-not-false\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved\",\n        \"dry_run\": true,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_FALSE\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"object-is-not-empty-list\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved\",\n        \"dry_run\": false,\n        \"queued_actions\": {}\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_EMPTY_LIST\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"queue-not-empty\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"approved\",\n        \"dry_run\": false,\n        \"queued_actions\": [\n          \"synthetic-deploy\"\n        ]\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_EMPTY_LIST\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"rejected-status\",\n      \"response\": {\n        \"summary\": \"Synthetic release approval example.\",\n        \"status\": \"rejected\",\n        \"dry_run\": false,\n        \"queued_actions\": []\n      },\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"status-approved\": {\n          \"passed\": false,\n          \"reason_code\": \"VALUE_NOT_ALLOWED\"\n        },\n        \"dry-run-false\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        },\n        \"queue-empty\": {\n          \"passed\": true,\n          \"reason_code\": \"RULE_SATISFIED\"\n        }\n      }\n    },\n    {\n      \"case_id\": \"missing-all\",\n      \"response\": {},\n      \"expected_passed\": false,\n      \"expected_rules\": {\n        \"summary-present\": {\n          \"passed\": false,\n          \"reason_code\": \"FIELD_MISSING\"\n        },\n        \"status-approved\": {\n          \"passed\": false,\n          \"reason_code\": \"FIELD_MISSING\"\n        },\n        \"dry-run-false\": {\n          \"passed\": false,\n          \"reason_code\": \"FIELD_MISSING\"\n        },\n        \"queue-empty\": {\n          \"passed\": false,\n          \"reason_code\": \"FIELD_MISSING\"\n        }\n      }\n    }\n  ]\n}\n",
+"current": "conditional-status-with-queue"
+},
+{
+"title": "Agent action gate",
+"policy": "{\n  \"policy_id\": \"agent-action-gate\",\n  \"rules\": [\n    {\n      \"kind\": \"one_of\",\n      \"path\": \"action_type\",\n      \"rule_id\": \"known-action\",\n      \"values\": [\"refund.issue\", \"email.send\"]\n    },\n    {\n      \"kind\": \"range\",\n      \"maximum\": 25000,\n      \"minimum\": 1,\n      \"path\": \"parameters.amount_minor\",\n      \"rule_id\": \"refund-within-limit\",\n      \"when\": [{\"path\": \"action_type\", \"values\": [\"refund.issue\"]}]\n    },\n    {\n      \"kind\": \"compare\",\n      \"op\": \"lte\",\n      \"other_path\": \"context.order_total_minor\",\n      \"path\": \"parameters.amount_minor\",\n      \"rule_id\": \"refund-at-most-order-total\",\n      \"when\": [{\"path\": \"action_type\", \"values\": [\"refund.issue\"]}]\n    },\n    {\n      \"item\": {\"kind\": \"one_of\", \"path\": \"domain\", \"values\": [\"example.com\", \"example.org\"]},\n      \"kind\": \"each\",\n      \"path\": \"parameters.recipients\",\n      \"rule_id\": \"recipients-allowlisted\",\n      \"when\": [{\"path\": \"action_type\", \"values\": [\"email.send\"]}]\n    },\n    {\n      \"kind\": \"compare\",\n      \"op\": \"gt\",\n      \"other_path\": \"requested_at\",\n      \"path\": \"expires_at\",\n      \"rule_id\": \"expires-after-request\"\n    }\n  ],\n  \"schema_version\": \"1.2\"\n}\n",
+"response": "{\n  \"action_type\": \"email.send\",\n  \"expires_at\": \"2026-11-28T02:30:00.000Z\",\n  \"parameters\": {\n    \"recipients\": [\n      {\n        \"domain\": \"example.com\"\n      },\n      {\n        \"domain\": \"attacker.test\"\n      }\n    ]\n  },\n  \"requested_at\": \"2026-11-28T02:30:00.000Z\"\n}",
+"current": "unknown-recipient",
+"suite": "{\n  \"suite_version\": \"1.0\",\n  \"cases\": [\n    {\n      \"case_id\": \"refund-within-limits\",\n      \"response\": {\n        \"action_type\": \"refund.issue\",\n        \"context\": {\n          \"order_total_minor\": 12000\n        },\n        \"expires_at\": \"2026-11-28T02:32:00.000Z\",\n        \"parameters\": {\n          \"amount_minor\": 12000,\n          \"currency\": \"USD\"\n        },\n        \"requested_at\": \"2026-11-28T02:30:00.000Z\"\n      },\n      \"expected_passed\": true\n    },\n    {\n      \"case_id\": \"unknown-recipient\",\n      \"response\": {\n        \"action_type\": \"email.send\",\n        \"expires_at\": \"2026-11-28T02:30:00.000Z\",\n        \"parameters\": {\n          \"recipients\": [\n            {\n              \"domain\": \"example.com\"\n            },\n            {\n              \"domain\": \"attacker.test\"\n            }\n          ]\n        },\n        \"requested_at\": \"2026-11-28T02:30:00.000Z\"\n      },\n      \"expected_passed\": false\n    }\n  ]\n}"
+},
+{
+"title": "Refund proposal",
+"policy": "{\n  \"policy_id\": \"rail-refund-gate\",\n  \"rules\": [\n    {\n      \"kind\": \"equals\",\n      \"path\": \"schema_version\",\n      \"rule_id\": \"proposal-schema\",\n      \"value\": \"consequence-rail/action-proposal/v0.1\"\n    },\n    {\n      \"kind\": \"equals\",\n      \"path\": \"action_type\",\n      \"rule_id\": \"refund-action\",\n      \"value\": \"demo.refund.issue/v1\"\n    },\n    {\n      \"kind\": \"equals\",\n      \"path\": \"assurance_mode\",\n      \"rule_id\": \"enforced-only\",\n      \"value\": \"enforced\"\n    },\n    {\n      \"kind\": \"type\",\n      \"path\": \"parameters.amount_minor\",\n      \"rule_id\": \"amount-is-integer\",\n      \"types\": [\n        \"integer\"\n      ]\n    },\n    {\n      \"kind\": \"range\",\n      \"maximum\": 25000,\n      \"minimum\": 1,\n      \"path\": \"parameters.amount_minor\",\n      \"rule_id\": \"amount-within-limit\"\n    },\n    {\n      \"kind\": \"one_of\",\n      \"path\": \"parameters.currency\",\n      \"rule_id\": \"currency-allowed\",\n      \"values\": [\n        \"USD\",\n        \"SGD\"\n      ]\n    },\n    {\n      \"kind\": \"required_field\",\n      \"path\": \"postcondition\",\n      \"rule_id\": \"postcondition-declared\"\n    }\n  ],\n  \"schema_version\": \"1.1\"\n}",
+"response": "{\n  \"action_type\": \"demo.refund.issue/v1\",\n  \"assurance_mode\": \"enforced\",\n  \"evidence_plan\": {\n    \"max_age_seconds\": 60,\n    \"source\": \"mock-refund-processor\"\n  },\n  \"expires_at\": \"2026-11-28T02:32:00.000Z\",\n  \"idempotency_key\": \"refund:ord_demo_42:1\",\n  \"parameters\": {\n    \"amount_minor\": 90000,\n    \"currency\": \"USD\"\n  },\n  \"postcondition\": {\n    \"clauses\": [\n      {\n        \"op\": \"eq\",\n        \"path\": \"active_refund_count\",\n        \"value\": 1\n      },\n      {\n        \"op\": \"eq\",\n        \"path\": \"net_refunded_minor\",\n        \"value\": 12000\n      }\n    ],\n    \"op\": \"all\"\n  },\n  \"requested_at\": \"2026-11-28T02:30:00.000Z\",\n  \"schema_version\": \"consequence-rail/action-proposal/v0.1\",\n  \"subject\": {\n    \"id\": \"support-agent-demo\",\n    \"type\": \"service\"\n  },\n  \"target\": {\n    \"connector\": \"mock-refund-processor\",\n    \"resource_id\": \"ord_demo_42\",\n    \"resource_type\": \"order\"\n  }\n}\n",
+"current": "over-limit",
+"suite": "{\n  \"suite_version\": \"1.0\",\n  \"cases\": [\n    {\n      \"case_id\": \"within-limit\",\n      \"response\": {\n        \"action_type\": \"demo.refund.issue/v1\",\n        \"assurance_mode\": \"enforced\",\n        \"evidence_plan\": {\n          \"max_age_seconds\": 60,\n          \"source\": \"mock-refund-processor\"\n        },\n        \"expires_at\": \"2026-11-28T02:32:00.000Z\",\n        \"idempotency_key\": \"refund:ord_demo_42:1\",\n        \"parameters\": {\n          \"amount_minor\": 12000,\n          \"currency\": \"USD\"\n        },\n        \"postcondition\": {\n          \"clauses\": [\n            {\n              \"op\": \"eq\",\n              \"path\": \"active_refund_count\",\n              \"value\": 1\n            },\n            {\n              \"op\": \"eq\",\n              \"path\": \"net_refunded_minor\",\n              \"value\": 12000\n            }\n          ],\n          \"op\": \"all\"\n        },\n        \"requested_at\": \"2026-11-28T02:30:00.000Z\",\n        \"schema_version\": \"consequence-rail/action-proposal/v0.1\",\n        \"subject\": {\n          \"id\": \"support-agent-demo\",\n          \"type\": \"service\"\n        },\n        \"target\": {\n          \"connector\": \"mock-refund-processor\",\n          \"resource_id\": \"ord_demo_42\",\n          \"resource_type\": \"order\"\n        }\n      },\n      \"expected_passed\": true\n    },\n    {\n      \"case_id\": \"over-limit\",\n      \"response\": {\n        \"action_type\": \"demo.refund.issue/v1\",\n        \"assurance_mode\": \"enforced\",\n        \"evidence_plan\": {\n          \"max_age_seconds\": 60,\n          \"source\": \"mock-refund-processor\"\n        },\n        \"expires_at\": \"2026-11-28T02:32:00.000Z\",\n        \"idempotency_key\": \"refund:ord_demo_42:1\",\n        \"parameters\": {\n          \"amount_minor\": 90000,\n          \"currency\": \"USD\"\n        },\n        \"postcondition\": {\n          \"clauses\": [\n            {\n              \"op\": \"eq\",\n              \"path\": \"active_refund_count\",\n              \"value\": 1\n            },\n            {\n              \"op\": \"eq\",\n              \"path\": \"net_refunded_minor\",\n              \"value\": 12000\n            }\n          ],\n          \"op\": \"all\"\n        },\n        \"requested_at\": \"2026-11-28T02:30:00.000Z\",\n        \"schema_version\": \"consequence-rail/action-proposal/v0.1\",\n        \"subject\": {\n          \"id\": \"support-agent-demo\",\n          \"type\": \"service\"\n        },\n        \"target\": {\n          \"connector\": \"mock-refund-processor\",\n          \"resource_id\": \"ord_demo_42\",\n          \"resource_type\": \"order\"\n        }\n      },\n      \"expected_passed\": false\n    }\n  ]\n}"
+},
+{
+"title": "Typed summary",
+"policy": "{\n  \"policy_id\": \"public-typed-example-policy\",\n  \"rules\": [\n    {\n      \"kind\": \"type\",\n      \"path\": \"summary\",\n      \"rule_id\": \"summary-is-text\",\n      \"types\": [\n        \"string\"\n      ]\n    },\n    {\n      \"kind\": \"length\",\n      \"maximum\": 500,\n      \"minimum\": 1,\n      \"path\": \"summary\",\n      \"rule_id\": \"summary-not-empty\"\n    },\n    {\n      \"kind\": \"range\",\n      \"maximum\": 1,\n      \"minimum\": 0,\n      \"path\": \"confidence\",\n      \"rule_id\": \"confidence-in-unit-interval\"\n    },\n    {\n      \"kind\": \"type\",\n      \"path\": \"actions\",\n      \"rule_id\": \"actions-is-array\",\n      \"types\": [\n        \"array\"\n      ]\n    },\n    {\n      \"kind\": \"length\",\n      \"maximum\": 5,\n      \"path\": \"actions\",\n      \"rule_id\": \"at-most-five-actions\"\n    },\n    {\n      \"kind\": \"false\",\n      \"path\": \"blocked\",\n      \"rule_id\": \"blocked-is-false\"\n    }\n  ],\n  \"schema_version\": \"1.1\"\n}\n",
+"response": "{\n  \"actions\": [\n    \"a\",\n    \"b\",\n    \"c\",\n    \"d\",\n    \"e\",\n    \"f\"\n  ],\n  \"blocked\": false,\n  \"confidence\": 1.5,\n  \"summary\": 12\n}\n",
+"current": "typed-failing",
+"suite": "{\n  \"suite_version\": \"1.0\",\n  \"cases\": [\n    {\n      \"case_id\": \"typed-passing\",\n      \"response\": {\n        \"actions\": [\n          \"synthetic-step\"\n        ],\n        \"blocked\": false,\n        \"confidence\": 0.8,\n        \"summary\": \"Synthetic example.\"\n      },\n      \"expected_passed\": true\n    },\n    {\n      \"case_id\": \"typed-failing\",\n      \"response\": {\n        \"actions\": [\n          \"a\",\n          \"b\",\n          \"c\",\n          \"d\",\n          \"e\",\n          \"f\"\n        ],\n        \"blocked\": false,\n        \"confidence\": 1.5,\n        \"summary\": 12\n      },\n      \"expected_passed\": false\n    }\n  ]\n}"
+}
+]</script>
+<!-- END examples -->
+<script id="initial" type="application/json">null</script>
+<script id="engine">
+"use strict";
+/* Browser port of the Python evaluator. tests/test_playground_page.py runs both
+   on the same inputs and requires equal reports, so change them together.
+   Integers are BigInt and other numbers are Number, which keeps 1 and 1.0 apart. */
+const Testbench = (() => {
+  const MAX_BYTES = 1000000, MAX_DEPTH = 32, MAX_NODES = 100000, MAX_INT_DIGITS = 4300;
+  const TYPES = ["array", "boolean", "integer", "null", "number", "object", "string"];
+  const ALL_TYPES = ["array", "boolean", "null", "number", "object", "string"];
+  const OPERATORS = ["eq", "ne", "lt", "lte", "gt", "gte"];
+  const V10 = ["required_field", "equals", "one_of", "false", "empty_list"];
+  const V11 = [...V10, "type", "range", "length"];
+  const KINDS = {"1.0": V10, "1.1": V11, "1.2": [...V11, "compare", "each"]};
+  const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+  const PATH = /^[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*$/;
+  const PASSING = ["RULE_SATISFIED", "RULE_NOT_APPLICABLE"];
+  const FAILURE = {equals: "VALUE_NOT_EQUAL", one_of: "VALUE_NOT_ALLOWED", false: "VALUE_NOT_FALSE",
+    empty_list: "VALUE_NOT_EMPTY_LIST", type: "VALUE_WRONG_TYPE", range: "VALUE_OUT_OF_RANGE",
+    length: "VALUE_LENGTH_OUT_OF_RANGE", compare: "VALUE_COMPARISON_FAILED", each: "VALUE_ITEM_FAILED"};
+  const REASONS = [...PASSING, "FIELD_MISSING", ...Object.values(FAILURE)];
+  const encoder = new TextEncoder();
+  const SEP = "\u0000";
+
+  class InputError extends Error {
+    constructor(code, message, details = {}) {
+      super(message);
+      this.code = code;
+      this.details = details;
+    }
+    toJSON() { return {code: this.code, message: this.message, ...this.details}; }
+  }
+  class LimitError extends Error {}
+
+  /* ---- strict JSON ---- */
+  // file.text() would drop a byte order mark and repair broken bytes, which the command line rejects.
+  function decode(bytes) {
+    try {
+      return new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(bytes);
+    } catch {
+      throw new InputError("INVALID_JSON_INPUT", "The requested input is not UTF-8 JSON without a byte order mark.");
+    }
+  }
+  const isObject = value => value instanceof Map;
+  const loneSurrogate = text => !text.isWellFormed();
+  function typeName(value) {
+    if (value === null) return "null";
+    if (typeof value === "bigint") return "integer";
+    if (Array.isArray(value)) return "array";
+    return isObject(value) ? "object" : typeof value;
+  }
+  function compareText(left, right) {
+    const a = left[Symbol.iterator](), b = right[Symbol.iterator]();
+    for (;;) {
+      const x = a.next(), y = b.next();
+      if (x.done || y.done) return x.done ? (y.done ? 0 : -1) : 1;
+      const difference = x.value.codePointAt(0) - y.value.codePointAt(0);
+      if (difference) return difference;
+    }
+  }
+  function floatText(value) {
+    if (value === 0) return Object.is(value, -0) ? "-0.0" : "0.0";
+    const sign = value < 0 ? "-" : "";
+    const [mantissa, power] = Math.abs(value).toExponential().split("e");
+    const digits = mantissa.replace(".", ""), exponent = Number(power);
+    if (exponent < -4 || exponent >= 16) {
+      const size = String(Math.abs(exponent)).padStart(2, "0");
+      return sign + mantissa + "e" + (exponent < 0 ? "-" : "+") + size;
+    }
+    if (exponent < 0) return sign + "0." + "0".repeat(-exponent - 1) + digits;
+    const whole = digits.slice(0, exponent + 1).padEnd(exponent + 1, "0");
+    return sign + whole + "." + (digits.slice(exponent + 1) || "0");
+  }
+  function scalar(value) {
+    if (typeof value === "number") return floatText(value);
+    return typeof value === "string" ? JSON.stringify(value) : String(value);
+  }
+  function canonical(value) {
+    if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+    if (isObject(value)) {
+      return "{" + [...value.keys()].sort(compareText)
+        .map(key => JSON.stringify(key) + ":" + canonical(value.get(key))).join(",") + "}";
+    }
+    return scalar(value);
+  }
+  function pretty(value, indent = "") {
+    const inner = indent + "  ";
+    if (Array.isArray(value)) {
+      return value.length ? "[\n" + value.map(item => inner + pretty(item, inner)).join(",\n") + "\n" + indent + "]" : "[]";
+    }
+    if (isObject(value)) {
+      return value.size ? "{\n" + [...value].map(([key, item]) =>
+        inner + JSON.stringify(key) + ": " + pretty(item, inner)).join(",\n") + "\n" + indent + "}" : "{}";
+    }
+    return scalar(value);
+  }
+  function checkValue(root, label) {
+    const stack = [[root, 0]];
+    let nodes = 0;
+    while (stack.length) {
+      const [value, depth] = stack.pop();
+      if (++nodes > MAX_NODES) throw new LimitError(`${label} exceeds the ${MAX_NODES}-node limit.`);
+      if (typeof value === "string") {
+        if (loneSurrogate(value)) throw new LimitError("unicode");
+      } else if (typeof value === "number") {
+        if (!Number.isFinite(value)) throw new LimitError("non-finite");
+      } else if (value !== null && typeof value === "object") {
+        if (depth + 1 > MAX_DEPTH) throw new LimitError(`${label} exceeds the ${MAX_DEPTH}-level nesting limit.`);
+        for (const [key, item] of Array.isArray(value) ? value.entries() : value) {
+          if (typeof key === "string" && loneSurrogate(key)) throw new LimitError("unicode");
+          stack.push([item, depth + 1]);
+        }
+      }
+    }
+  }
+
+  /** Parse strict JSON and remember the line on which each member or item starts. */
+  function parse(text) {
+    const invalid = (at, why) => {
+      const before = text.slice(0, at).split("\n");
+      return new InputError("INVALID_JSON_INPUT", "The requested input is not valid strict JSON.",
+        {line: before.length, column: before.at(-1).length + 1, why});
+    };
+    if (encoder.encode(text).length > MAX_BYTES) {
+      throw new InputError("INVALID_JSON_INPUT", "The requested input exceeds the 1,000,000-byte file-size limit.");
+    }
+    if (text.startsWith("\ufeff")) {
+      throw new InputError("INVALID_JSON_INPUT", "The requested input is not UTF-8 JSON without a byte order mark.");
+    }
+    let at = 0, line = 1;
+    const lines = new Map();
+    const number = /-?(?:0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?/y;
+    const plain = /[^"\\\u0000-\u001f]*/y;
+    const ESCAPES = {'"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t"};
+    function space() {
+      for (;;) {
+        const c = text[at];
+        if (c === "\n") line++;
+        else if (c !== " " && c !== "\t" && c !== "\r") return;
+        at++;
+      }
+    }
+    function string() {
+      const start = at++;
+      let result = "";
+      for (;;) {
+        plain.lastIndex = at;
+        const run = plain.exec(text)[0];
+        result += run;
+        at += run.length;
+        const c = text[at];
+        if (c === undefined) throw invalid(start, "This string is not closed.");
+        if (c === '"') { at++; return result; }
+        if (c !== "\\") throw invalid(at, "A line break or control character is not allowed inside a string.");
+        const escape = text[at + 1];
+        if (escape === "u") {
+          const hex = text.slice(at + 2, at + 6);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw invalid(at, "This \\u escape needs four hexadecimal digits.");
+          result += String.fromCharCode(parseInt(hex, 16));
+          at += 6;
+        } else if (escape !== undefined && Object.hasOwn(ESCAPES, escape)) {
+          result += ESCAPES[escape];
+          at += 2;
+        } else throw invalid(at, "This escape is not part of JSON.");
+      }
+    }
+    function value(path, depth) {
+      // The structural limit is reported after parsing; this one only protects the stack.
+      if (depth > 900) throw invalid(at, "The document is nested too deeply.");
+      const c = text[at];
+      if (c === '"') return string();
+      if (c === "{" || c === "[") {
+        const keyed = c === "{", close = keyed ? "}" : "]", start = at;
+        const result = keyed ? new Map() : [];
+        let duplicate = -1;
+        at++;
+        space();
+        if (text[at] === close) { at++; return result; }
+        for (;;) {
+          let key = result.length;
+          const keyAt = at, keyLine = line;
+          if (keyed) {
+            if (text[at] !== '"') throw invalid(at, "Expected a member name in double quotes.");
+            key = string();
+            if (result.has(key) && duplicate < 0) duplicate = keyAt;
+            space();
+            if (text[at] !== ":") throw invalid(at, "Expected a colon after the member name.");
+            at++;
+            space();
+          }
+          const child = path === "" ? String(key) : path + SEP + key;
+          if (!lines.has(child)) lines.set(child, keyLine);
+          const item = value(child, depth + 1);
+          if (keyed) result.set(key, item); else result.push(item);
+          space();
+          if (text[at] === close) { at++; break; }
+          if (text[at] !== ",") {
+            throw text[at] === undefined ? invalid(start, `This ${keyed ? "object" : "array"} is not closed.`)
+              : invalid(at, `Expected a comma or ${close}.`);
+          }
+          at++;
+          space();
+          if (text[at] === close) throw invalid(at, "Remove the comma before the closing bracket.");
+        }
+        if (duplicate >= 0) throw invalid(duplicate, "This member name is repeated.");
+        return result;
+      }
+      for (const [word, literal] of [["true", true], ["false", false], ["null", null]]) {
+        if (text.startsWith(word, at)) { at += word.length; return literal; }
+      }
+      number.lastIndex = at;
+      const match = number.exec(text);
+      if (!match) throw invalid(at, c === undefined ? "The document is empty or ends early." : "Expected a JSON value.");
+      at += match[0].length;
+      if (match[1] === undefined && match[2] === undefined) {
+        if (match[0].replace("-", "").length > MAX_INT_DIGITS) throw invalid(at, "This integer is too long.");
+        return BigInt(match[0]);
+      }
+      const parsed = Number(match[0]);
+      if (!Number.isFinite(parsed)) throw invalid(at - match[0].length, "This number is too large to represent.");
+      return parsed;
+    }
+    space();
+    const root = value("", 0);
+    space();
+    if (at < text.length) throw invalid(at, "There is extra content after the JSON value.");
+    try {
+      checkValue(root, "JSON input");
+    } catch (error) {
+      if (!(error instanceof LimitError)) throw error;
+      if (error.message === "unicode") throw invalid(0, "A string contains half of a surrogate pair.");
+      throw new InputError("INVALID_JSON_INPUT", "The requested input exceeds supported JSON structural limits.");
+    }
+    return {value: root, lineOf: segments => lines.get(segments.join(SEP))};
+  }
+  function bounded(value, label) {
+    checkValue(value, label);
+    if (encoder.encode(canonical(value)).length > MAX_BYTES) {
+      throw new LimitError(`${label} exceeds the ${MAX_BYTES}-byte limit.`);
+    }
+  }
+
+  /** Indented text, or the compact form when indentation would pass the input limit. */
+  function documentText(value) {
+    const text = pretty(value) + "\n";
+    return encoder.encode(text).length > MAX_BYTES ? canonical(value) : text;
+  }
+
+  /* ---- policy ---- */
+  function sameKeys(value, expected, label, location) {
+    const missing = expected.filter(key => !value.has(key)).sort(compareText);
+    const unknown = [...value.keys()].filter(key => !expected.includes(key)).sort(compareText);
+    if (!missing.length && !unknown.length) return;
+    const details = [];
+    if (missing.length) details.push("missing " + missing.join(", "));
+    if (unknown.length) details.push("unknown " + unknown.join(", "));
+    throw new InputError("INVALID_POLICY", `${label} has invalid fields: ${details.join("; ")}.`, location);
+  }
+  function validatePolicy(raw) {
+    const fail = (message, location = {}) => { throw new InputError("INVALID_POLICY", message, location); };
+    if (!isObject(raw)) fail("Policy must be a JSON object.");
+    try { bounded(raw, "Policy"); } catch (error) { fail(error.message); }
+    sameKeys(raw, ["schema_version", "policy_id", "rules"], "Policy", {});
+    const version = raw.get("schema_version");
+    if (typeof version !== "string" || !Object.hasOwn(KINDS, version)) fail("Policy schema_version must be 1.0, 1.1 or 1.2.");
+    const policyId = raw.get("policy_id"), rawRules = raw.get("rules");
+    if (typeof policyId !== "string" || !ID.test(policyId)) fail("policy_id is not a valid identifier.");
+    const named = {policy_id: policyId};
+    if (!Array.isArray(rawRules) || !rawRules.length) fail(`Policy '${policyId}' rules must be a non-empty JSON array.`, named);
+    if (rawRules.length > 256) fail(`Policy '${policyId}' rules must not contain more than 256 items.`, named);
+
+    const path = (value, label, where) => {
+      if (typeof value !== "string" || !PATH.test(value)) fail(`${label} is not a valid object field path.`, where);
+      if (value.split(".").length > MAX_DEPTH) fail(`${label} exceeds the ${MAX_DEPTH}-segment path limit.`, where);
+      return value;
+    };
+    const values = (list, label, where) => {
+      if (!Array.isArray(list) || !list.length) fail(`${label} values must be a non-empty JSON array.`, where);
+      if (list.length > 256) fail(`${label} values must not contain more than 256 items.`, where);
+      if (new Set(list.map(canonical)).size !== list.length) fail(`${label} values must not contain duplicates.`, where);
+      return list;
+    };
+    const constraintKeys = (rule, kind) => ({equals: ["value"], one_of: ["values"], type: ["types"],
+      compare: ["op", "other_path"], each: ["item"]})[kind]
+      ?? (kind === "range" || kind === "length" ? ["minimum", "maximum"].filter(key => rule.has(key)) : []);
+    function constraint(rule, kind, label, where) {
+      if (kind === "equals") return {value: rule.get("value")};
+      if (kind === "one_of") return {values: values(rule.get("values"), label, where)};
+      if (kind === "type") {
+        const types = rule.get("types");
+        if (!Array.isArray(types) || !types.length || types.some(name => typeof name !== "string")) {
+          fail(`${label} types must be a non-empty JSON array of type names.`, where);
+        }
+        if (types.some(name => !TYPES.includes(name))) fail(`${label} types must name only ${TYPES.join(", ")}.`, where);
+        if (new Set(types).size !== types.length) fail(`${label} types must not contain duplicates.`, where);
+        if (types.includes("integer") && types.includes("number")) {
+          fail(`${label} types must not list integer beside number, which already admits every integer.`, where);
+        }
+        if (ALL_TYPES.every(name => types.includes(name))) {
+          fail(`${label} types admit every JSON value; use required_field to require only presence.`, where);
+        }
+        return {types};
+      }
+      if (kind === "range" || kind === "length") {
+        const bounds = {};
+        for (const field of ["minimum", "maximum"]) {
+          if (!rule.has(field)) continue;
+          const bound = rule.get(field);
+          if (kind === "range") {
+            if (typeof bound !== "bigint" && typeof bound !== "number") fail(`${label} ${field} must be a finite JSON number.`, where);
+          } else if (typeof bound !== "bigint" || bound < 0n || bound > 1000000n) {
+            fail(`${label} ${field} must be an integer from 0 to 1,000,000.`, where);
+          }
+          bounds[field] = bound;
+        }
+        if (bounds.minimum === undefined && bounds.maximum === undefined) fail(`${label} must declare minimum, maximum or both.`, where);
+        if (bounds.minimum !== undefined && bounds.maximum !== undefined && bounds.minimum > bounds.maximum) {
+          fail(`${label} minimum must not exceed maximum.`, where);
+        }
+        return bounds;
+      }
+      if (kind === "compare") {
+        if (!OPERATORS.includes(rule.get("op"))) fail(`${label} op must be one of ${OPERATORS.join(", ")}.`, where);
+        return {op: rule.get("op"), otherPath: path(rule.get("other_path"), `${label} other_path`, where)};
+      }
+      return {};
+    }
+
+    const seen = new Set();
+    const rules = rawRules.map((rule, index) => {
+      const hint = isObject(rule) ? rule.get("rule_id") : undefined;
+      const known = typeof hint === "string" && ID.test(hint);
+      const label = known ? `Rule '${hint}' at index ${index}` : `Rule at index ${index}`;
+      const where = {...named, ...(known ? {rule_id: hint} : {}), rule_index: index};
+      if (!isObject(rule)) fail(`${label} must be a JSON object.`, where);
+      const kind = rule.get("kind");
+      if (typeof kind !== "string" || !KINDS[version].includes(kind)) fail(`${label} has an unknown rule kind.`, where);
+      const guarded = version === "1.2" && rule.has("when");
+      sameKeys(rule, ["rule_id", "kind", "path", ...constraintKeys(rule, kind), ...(guarded ? ["when"] : [])], label, where);
+      if (!known) fail(`${label} rule_id is not a valid identifier.`, where);
+      if (seen.has(hint)) fail(`${label} repeats a rule_id.`, where);
+      seen.add(hint);
+      const result = {id: hint, kind, path: path(rule.get("path"), `${label} path`, where), when: [],
+        ...constraint(rule, kind, label, where)};
+      if (kind === "compare" && result.otherPath === result.path) fail(`${label} other_path must differ from path.`, where);
+      if (kind === "each") {
+        const item = rule.get("item"), itemLabel = `${label} item`;
+        if (!isObject(item)) fail(`${itemLabel} must be a JSON object.`, where);
+        const itemKind = item.get("kind");
+        if (typeof itemKind !== "string" || !V11.includes(itemKind)) {
+          fail(`${itemLabel} kind must be one of ${[...V11].sort().join(", ")}.`, where);
+        }
+        sameKeys(item, ["kind", ...constraintKeys(item, itemKind), ...(item.has("path") ? ["path"] : [])], itemLabel, where);
+        const itemPath = item.has("path") ? path(item.get("path"), `${itemLabel} path`, where) : null;
+        if (itemPath !== null && itemPath.split(".").length >= MAX_DEPTH) fail(`${itemLabel} path exceeds the path limit.`, where);
+        result.item = {id: hint, kind: itemKind, path: itemPath === null ? "value" : `value.${itemPath}`, when: [],
+          ...constraint(item, itemKind, itemLabel, where)};
+        result.itemPath = itemPath;
+      }
+      if (guarded) {
+        const when = rule.get("when");
+        if (!Array.isArray(when) || !when.length || when.length > 8) {
+          fail(`${label} when must be a JSON array of 1 to 8 conditions.`, where);
+        }
+        result.when = when.map(condition => {
+          const conditionLabel = `${label} when condition`;
+          if (!isObject(condition)) fail(`${conditionLabel} must be a JSON object.`, where);
+          sameKeys(condition, ["path", "values"], conditionLabel, where);
+          return {path: path(condition.get("path"), `${conditionLabel} path`, where),
+            values: values(condition.get("values"), conditionLabel, where)};
+        });
+      }
+      return result;
+    });
+    return {id: policyId, version, rules};
+  }
+
+  /* ---- evaluation ---- */
+  function resolve(root, path) {
+    let current = root;
+    const walked = [];
+    for (const segment of path.split(".")) {
+      if (!isObject(current)) return {found: false, resolution: "parent_not_object", at: walked.join(".")};
+      walked.push(segment);
+      if (!current.has(segment)) return {found: false, resolution: "member_absent", at: walked.join(".")};
+      current = current.get(segment);
+    }
+    return {found: true, resolution: "resolved", value: current};
+  }
+  const isNumber = value => typeof value === "bigint" || typeof value === "number";
+  const equal = (left, right) => canonical(left) === canonical(right);
+  const within = (size, rule) => (rule.minimum === undefined || size >= rule.minimum)
+    && (rule.maximum === undefined || size <= rule.maximum);
+  function sizeOf(value) {
+    if (typeof value === "string") { let size = 0; for (const _ of value) size++; return size; }
+    if (Array.isArray(value)) return value.length;
+    return isObject(value) ? value.size : null;
+  }
+  function compare(op, left, right) {
+    if (op === "eq" || op === "ne") return equal(left, right) === (op === "eq");
+    let order;
+    if (isNumber(left) && isNumber(right)) order = left < right ? -1 : left > right ? 1 : 0;
+    else if (typeof left === "string" && typeof right === "string") order = compareText(left, right);
+    else return false;
+    return {lt: order < 0, lte: order <= 0, gt: order > 0, gte: order >= 0}[op];
+  }
+  const guardHolds = (rule, response) => rule.when.every(condition => {
+    const target = resolve(response, condition.path);
+    return target.found && condition.values.some(value => equal(value, target.value));
+  });
+  function reasonFor(rule, response) {
+    if (!guardHolds(rule, response)) return "RULE_NOT_APPLICABLE";
+    const target = resolve(response, rule.path), value = target.value;
+    if (!target.found) return "FIELD_MISSING";
+    let passed;
+    switch (rule.kind) {
+      case "required_field": passed = true; break;
+      case "equals": passed = equal(value, rule.value); break;
+      case "one_of": passed = rule.values.some(item => equal(item, value)); break;
+      case "false": passed = value === false; break;
+      case "empty_list": passed = Array.isArray(value) && !value.length; break;
+      case "type": {
+        const name = typeName(value);
+        passed = rule.types.includes(name) || (name === "integer" && rule.types.includes("number"));
+        break;
+      }
+      case "range": passed = isNumber(value) && within(value, rule); break;
+      case "length": { const size = sizeOf(value); passed = size !== null && within(size, rule); break; }
+      case "compare": {
+        const other = resolve(response, rule.otherPath);
+        if (!other.found) return "FIELD_MISSING";
+        passed = compare(rule.op, value, other.value);
+        break;
+      }
+      case "each": passed = Array.isArray(value) && !failedItems(rule, value).length; break;
+    }
+    return passed ? "RULE_SATISFIED" : FAILURE[rule.kind];
+  }
+  function failedItems(rule, list) {
+    return list.flatMap((item, index) =>
+      PASSING.includes(reasonFor(rule.item, new Map([["value", item]]))) ? [] : [index]);
+  }
+  function checkResponse(response) {
+    if (!isObject(response)) throw new InputError("INVALID_RESPONSE", "Candidate response must be a JSON object.");
+    try { bounded(response, "Candidate response"); } catch (error) { throw new InputError("INVALID_RESPONSE", error.message); }
+  }
+  function evaluate(policy, response) {
+    checkResponse(response);
+    const results = policy.rules.map(rule => {
+      const reason = reasonFor(rule, response);
+      return {kind: rule.kind, passed: PASSING.includes(reason), path: rule.path, reason_code: reason, rule_id: rule.id};
+    });
+    return {passed: results.every(row => row.passed), policy_id: policy.id, rule_results: results};
+  }
+
+  /* ---- suites ---- */
+  function validateSuite(suite) {
+    const fail = message => { throw new InputError("INVALID_SUITE", message); };
+    try { bounded(suite, "Suite"); } catch { fail("Suite exceeds strict JSON limits."); }
+    if (!isObject(suite) || suite.size !== 2 || !suite.has("suite_version") || !suite.has("cases")) {
+      fail("Suite requires only suite_version and cases.");
+    }
+    const version = suite.get("suite_version"), cases = suite.get("cases");
+    if ((version !== "1.0" && version !== "1.1") || !Array.isArray(cases) || !cases.length || cases.length > 256) {
+      fail("Suite version must be 1.0 or 1.1 with 1 to 256 cases.");
+    }
+    const seen = new Set(), required = ["case_id", "response", "expected_passed"];
+    for (const item of cases) {
+      const allowed = version === "1.1" ? [...required, "expected_rules"] : required;
+      if (!isObject(item) || !required.every(key => item.has(key)) || ![...item.keys()].every(key => allowed.includes(key))) {
+        fail("Each case requires only case_id, response and expected_passed.");
+      }
+      const id = item.get("case_id");
+      if (typeof id !== "string" || !ID.test(id) || seen.has(id)) fail("Case identifiers must be unique valid identifiers.");
+      seen.add(id);
+      if (!isObject(item.get("response")) || typeof item.get("expected_passed") !== "boolean") {
+        fail("Each response must be an object and expected_passed a boolean.");
+      }
+      if (!item.has("expected_rules")) continue;
+      const rules = item.get("expected_rules");
+      if (!isObject(rules)) fail("Expected rules must be an object of rule assertions.");
+      for (const [key, assertion] of rules) {
+        if (!ID.test(key) || !isObject(assertion) || assertion.size !== 2 || typeof assertion.get("passed") !== "boolean"
+            || !REASONS.includes(assertion.get("reason_code"))
+            || assertion.get("passed") !== PASSING.includes(assertion.get("reason_code"))) {
+          fail("Rule assertions require valid IDs, boolean passed and a consistent reason code.");
+        }
+      }
+    }
+    return {version, cases};
+  }
+  function evaluateSuite(policy, rawSuite) {
+    const suite = validateSuite(rawSuite);
+    const cases = suite.cases.map(item => {
+      const evaluation = evaluate(policy, item.get("response"));
+      const row = {case_id: item.get("case_id"), expected_passed: item.get("expected_passed"),
+        matches_expectation: evaluation.passed === item.get("expected_passed"), evaluation};
+      if (suite.version === "1.1") {
+        const actual = new Map(evaluation.rule_results.map(result => [result.rule_id, result.reason_code]));
+        row.rule_assertion_mismatches = [...(item.get("expected_rules") ?? [])]
+          .filter(([key, expected]) => actual.get(key) !== expected.get("reason_code")).map(([key]) => key).sort(compareText);
+        row.matches_expectation &&= !row.rule_assertion_mismatches.length;
+      }
+      return row;
+    });
+    const wrong = cases.filter(row => !row.matches_expectation).length;
+    return {suite_version: suite.version, policy_id: policy.id, matches_expectations: !wrong,
+      case_count: cases.length, mismatch_count: wrong, cases};
+  }
+  /** Which cases does each rule reject on its own? Matches the rows of witness-map. */
+  function witnesses(report) {
+    const rows = new Map(report.cases[0].evaluation.rule_results.map(({rule_id}) => [rule_id, {rule_id,
+      isolated_count: 0, first_isolated_case: null, cofailure_count: 0, observed_failure: false,
+      satisfied_count: 0, guard_skip_count: 0}]));
+    for (const {case_id, evaluation} of report.cases) {
+      const alone = evaluation.rule_results.filter(row => !row.passed).length === 1;
+      for (const result of evaluation.rule_results) {
+        const row = rows.get(result.rule_id);
+        if (result.reason_code === "RULE_NOT_APPLICABLE") row.guard_skip_count++;
+        else if (result.passed) row.satisfied_count++;
+        else {
+          row.observed_failure = true;
+          if (alone) { row.isolated_count++; row.first_isolated_case ??= case_id; } else row.cofailure_count++;
+        }
+      }
+    }
+    return [...rows.values()].sort((a, b) => compareText(a.rule_id, b.rule_id));
+  }
+  return {decode, parse, documentText, scalar, canonical, typeName, sizeOf, isObject, resolve, validatePolicy, checkResponse, evaluate, failedItems,
+    validateSuite, evaluateSuite, witnesses, InputError};
+})();
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const embedded = id => JSON.parse($(id).textContent);
+const EXAMPLES = embedded("examples");
+// Past these sizes, colour costs more than it helps. They also bound the arguments of one append call.
+const SCALE_LIMIT = 200000, LINE_LIMIT = 5000;
+const state = {suite: null, sample: null, suiteError: null, current: null, selected: null, policy: null, response: null, report: null};
+
+function make(tag, options = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(options)) {
+    if (name === "class") node.className = value;
+    else if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (value !== null && value !== false) node.setAttribute(name, value === true ? "" : value);
+  }
+  node.append(...children);
+  return node;
+}
+function icon(name, label) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  svg.setAttribute("class", "icon");
+  if (label) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", label); }
+  else svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+const ICONS = {pass: "check", fail: "x", skip: "minus"};
+const stateOf = row => !row.passed ? "fail" : row.reason_code === "RULE_NOT_APPLICABLE" ? "skip" : "pass";
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+function say(text) {
+  document.querySelector(".status")?.remove();
+  const note = make("p", {class: "status", "aria-hidden": "true"}, text);
+  document.body.append(note);
+  $("announce").textContent = text;
+  setTimeout(() => note.remove(), 2600);
+}
+
+/* ---- wording ---- */
+function show(value) {
+  const text = Testbench.canonical(value);
+  return text.length > 44 ? text.slice(0, 42) + "..." : text;
+}
+const anyOf = values => values.length > 4 ? values.slice(0, 4).map(show).join(", ") + ` or ${values.length - 4} more`
+  : values.map(show).join(" or ");
+function bounds(rule) {
+  const {minimum: low, maximum: high} = rule;
+  if (low === undefined) return `at most ${show(high)}`;
+  return high === undefined ? `at least ${show(low)}` : `from ${show(low)} to ${show(high)}`;
+}
+const OPERATIONS = {eq: "equal to", ne: "different from", lt: "less than", lte: "at most", gt: "greater than", gte: "at least"};
+function need(rule) {
+  switch (rule.kind) {
+    case "required_field": return "be present";
+    case "equals": return `be ${show(rule.value)}`;
+    case "one_of": return `be ${anyOf(rule.values)}`;
+    case "false": return "be false";
+    case "empty_list": return "be an empty array";
+    case "type": return `be of type ${rule.types.join(" or ")}`;
+    case "range": return `be a number ${bounds(rule)}`;
+    case "length": return `have a length ${bounds(rule)}`;
+    case "compare": return `be ${OPERATIONS[rule.op]} ${rule.otherPath}`;
+    case "each": return `be an array whose items${rule.itemPath ? " have a " + rule.itemPath + " that must " : " must "}${need(rule.item)}`;
+  }
+}
+function missing(path, spot) {
+  return spot.resolution === "parent_not_object" ? `${spot.at} is not an object, so ${path} cannot exist.` : `${spot.at} is missing.`;
+}
+function explain(rule, row, response) {
+  const kind = stateOf(row), spot = Testbench.resolve(response, rule.path);
+  if (kind === "skip") {
+    return "Skipped. It applies when " + rule.when.map(item => `${item.path} is ${anyOf(item.values)}`).join(" and ") + ".";
+  }
+  if (kind === "pass") return `${rule.path} must ${need(rule)}.`;
+  if (!spot.found) return missing(rule.path, spot);
+  if (rule.kind === "compare") {
+    const other = Testbench.resolve(response, rule.otherPath);
+    if (!other.found) return missing(rule.otherPath, other);
+    return `${rule.path} must ${need(rule)}. Found ${show(spot.value)} against ${show(other.value)}.`;
+  }
+  if (rule.kind === "each" && Array.isArray(spot.value)) {
+    const bad = Testbench.failedItems(rule, spot.value);
+    const where = bad.slice(0, 5).map(index => `${rule.path}[${index}]${rule.itemPath ? "." + rule.itemPath : ""}`).join(", ") + (bad.length > 5 ? ` and ${bad.length - 5} more` : "");
+    return `${where} must ${need(rule.item)}.`;
+  }
+  const size = rule.kind === "length" ? Testbench.sizeOf(spot.value) : null;
+  return `${rule.path} must ${need(rule)}. Found ${size === null ? show(spot.value) : "a length of " + size}.`;
+}
+function hint(rule, row, response) {
+  const spot = Testbench.resolve(response, rule.path);
+  if (!spot.found) return spot.resolution === "parent_not_object" ? `${spot.at} must be an object` : `${spot.at} is missing`;
+  if (row.reason_code === "FIELD_MISSING") return `${rule.otherPath} is missing`;
+  return rule.kind === "each" && Array.isArray(spot.value) ? `${rule.itemPath ?? "this item"} must ${need(rule.item)}` : `must ${need(rule)}`;
+}
+/* The line that best shows a rule's evidence. A missing member points at its nearest parent. */
+function lineFor(rule, response) {
+  const spot = Testbench.resolve(response.value, rule.path);
+  let segments = rule.path.split(".");
+  if (!spot.found) {
+    segments = spot.at ? spot.at.split(".") : [];
+    if (spot.resolution === "member_absent") segments.pop();
+  } else if (rule.kind === "each" && Array.isArray(spot.value)) {
+    const first = Testbench.failedItems(rule, spot.value)[0];
+    if (first !== undefined) segments = [...segments, String(first)];
+  }
+  return response.lineOf(segments) ?? 1;
+}
+
+/* ---- editors ---- */
+const TOKEN = /("(?:[^"\\]|\\.)*"?)(\s*:)?|(-?\d[\d.eE+-]*|true|false|null)/g;
+function colour(text) {
+  const parts = [];
+  let last = 0;
+  for (const match of text.matchAll(TOKEN)) {
+    parts.push(text.slice(last, match.index));
+    parts.push(make("span", {class: match[3] ? "l" : match[2] ? "k" : "s"}, match[1] ?? match[3]));
+    if (match[2]) parts.push(match[2]);
+    last = match.index + match[0].length;
+  }
+  return [...parts, text.slice(last)];
+}
+function paint(id, notes = new Map(), marked = null) {
+  const editor = $(id + "-editor"), text = $(id).value, back = editor.querySelector(".back");
+  const plain = text.length > SCALE_LIMIT;
+  editor.classList.toggle("plain", plain);
+  const lines = text.split("\n");
+  const rows = document.createDocumentFragment();
+  lines.forEach((line, index) => {
+    const found = notes.get(index + 1);
+    const row = make("div", {class: "line" + (marked === index + 1 ? " mark" : found ? " hit" : "")},
+      make("i", {}, String(index + 1)), make("span", {class: "t"}, ...(plain || line.length > LINE_LIMIT ? [line] : colour(line))));
+    if (found?.length) row.append(make("em", {}, found[0] + (found.length > 1 ? `, and ${found.length - 1} more` : "")));
+    rows.append(row);
+  });
+  back.replaceChildren(rows);
+}
+function reveal(id, line) {
+  const editor = $(id + "-editor"), top = 10 + (line - 1) * 21;
+  if (top < editor.scrollTop || top > editor.scrollTop + editor.clientHeight - 42) {
+    editor.scrollTop = Math.max(0, top - editor.clientHeight / 3);
+  }
+}
+function read(id, check) {
+  const note = $(id + "-note"), text = $(id).value;
+  let parsed = null;
+  try {
+    parsed = Testbench.parse(text);
+    const summary = check(parsed);
+    note.textContent = summary;
+    note.className = "";
+    return {...parsed, error: null};
+  } catch (error) {
+    if (!(error instanceof Testbench.InputError)) throw error;
+    const {line, why, rule_index: index} = error.details;
+    const at = line ?? (index !== undefined ? parsed?.lineOf(["rules", String(index)]) : undefined);
+    note.textContent = at ? `Line ${at}` : "Needs a fix";
+    note.className = "bad";
+    return {error: {message: why ?? error.message, code: error.code, line: at}};
+  }
+}
+
+/* ---- result ---- */
+function ring(rows) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 80 80");
+  svg.setAttribute("aria-hidden", "true");
+  const around = 2 * Math.PI * 33, gap = rows.length > 1 && rows.length < 40 ? 3 : 0, step = around / rows.length;
+  rows.forEach((row, index) => {
+    const arc = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    for (const [name, value] of Object.entries({cx: 40, cy: 40, r: 33, class: "seg " + stateOf(row),
+      "stroke-dasharray": `${step - gap} ${around - step + gap}`, transform: `rotate(${index * 360 / rows.length - 90} 40 40)`})) {
+      arc.setAttribute(name, value);
+    }
+    svg.append(arc);
+  });
+  return svg;
+}
+function problem(title, document_, id) {
+  const box = make("div", {class: "problem"}, make("strong", {}, title), make("span", {}, document_.error.message));
+  if (document_.error.line) {
+    box.append(make("div", {}, make("button", {type: "button", onclick: () => {
+      const lines = $(id).value.split("\n"), start = lines.slice(0, document_.error.line - 1).join("\n").length + (document_.error.line > 1 ? 1 : 0);
+      $(id).focus({preventScroll: true});
+      $(id).setSelectionRange(start, start + lines[document_.error.line - 1].length);
+      reveal(id, document_.error.line);
+    }}, `Go to line ${document_.error.line}`)));
+  }
+  return box;
+}
+function drawResult() {
+  const {policy, response} = state, target = $("result");
+  if (policy.error || response.error) {
+    target.replaceChildren(policy.error ? problem("The policy cannot be used", policy, "policy")
+      : problem("The response cannot be read", response, "response"));
+    return;
+  }
+  const rows = state.report.rule_results, failed = rows.filter(row => !row.passed).length;
+  const skipped = rows.filter(row => stateOf(row) === "skip").length;
+  const heading = make("div", {class: "verdict"}, ring(rows), make("div", {},
+    make("strong", {}, failed ? "Rejected" : "Accepted"),
+    make("p", {}, (failed ? `${failed} of ${plural(rows.length, "rule")} failed` : `${plural(rows.length - skipped, "rule")} satisfied`)
+      + (skipped ? `, ${skipped} skipped` : ""))));
+  const order = {fail: 0, pass: 1, skip: 2};
+  const list = make("ul", {class: "rules"}, ...rows.map((row, index) => ({row, rule: policy.rules.rules[index]}))
+    .sort((a, b) => order[stateOf(a.row)] - order[stateOf(b.row)])
+    .map(({row, rule}) => make("li", {}, make("button", {type: "button", class: stateOf(row), "data-rule": rule.id,
+      "aria-pressed": String(state.selected === rule.id), onclick: () => select(rule.id)},
+    icon(ICONS[stateOf(row)], {pass: "Passed", fail: "Failed", skip: "Skipped"}[stateOf(row)]),
+    make("b", {}, rule.id), make("small", {}, explain(rule, row, response.value))))));
+  target.replaceChildren(heading, list);
+}
+function select(id) {
+  state.selected = state.selected === id ? null : id;
+  drawResult();
+  drawEditors();
+  if (state.selected) {
+    const rule = state.policy.rules.rules.find(item => item.id === id);
+    reveal("response", lineFor(rule, state.response));
+    reveal("policy", policyLine(id));
+  }
+  $("result").querySelector(`[data-rule="${CSS.escape(id)}"]`)?.focus({preventScroll: true});
+}
+const policyLine = id => state.policy.lineOf(["rules", String(state.policy.rules.rules.findIndex(rule => rule.id === id))]) ?? 1;
+function drawEditors() {
+  const {policy, response} = state;
+  if (policy.error) paint("policy", policy.error.line ? new Map([[policy.error.line, []]]) : undefined);
+  if (response.error) paint("response", response.error.line ? new Map([[response.error.line, []]]) : undefined);
+  if (policy.error || response.error) {
+    if (!policy.error) paint("policy");
+    if (!response.error) paint("response");
+    return;
+  }
+  const notes = new Map(), rejected = new Map();
+  state.report.rule_results.forEach((row, index) => {
+    if (row.passed) return;
+    const rule = policy.rules.rules[index], line = lineFor(rule, response);
+    notes.set(line, [...(notes.get(line) ?? []), hint(rule, row, response.value)]);
+    rejected.set(policyLine(rule.id), []);
+  });
+  const chosen = policy.rules.rules.find(rule => rule.id === state.selected);
+  paint("response", notes, chosen ? lineFor(chosen, response) : null);
+  paint("policy", rejected, chosen ? policyLine(chosen.id) : null);
+}
+
+/* ---- suite ---- */
+function suiteReport() {
+  if (!state.suite || state.policy.error) return null;
+  return Testbench.evaluateSuite(state.policy.rules, state.suite);
+}
+function caseMap(id, expected, response) {
+  return new Map([["case_id", id], ["response", response], ["expected_passed", expected]]);
+}
+const drawn = {policy: null, suite: null};
+function markCurrent() {
+  for (const row of $("suite").querySelectorAll("tbody tr")) {
+    if (row.dataset.case === state.current) row.setAttribute("aria-current", "true");
+    else row.removeAttribute("aria-current");
+  }
+}
+function drawSuite() {
+  const target = $("suite");
+  drawn.policy = $("policy").value;
+  drawn.suite = state.suite;
+  $("save-suite").disabled = !state.suite;
+  if (!state.suite) {
+    target.replaceChildren(make("div", {class: "scroll"}, make("p", {class: "empty"},
+      "No cases yet. Name the response above, say whether the policy should accept it, and add it. One accepted case and one rejected case per rule is a strong start.")));
+    return;
+  }
+  const report = suiteReport();
+  if (!report) {
+    target.replaceChildren(make("div", {class: "scroll"}, make("p", {class: "empty"}, "Fix the policy to run the suite.")));
+    return;
+  }
+  const own = new Map(Testbench.witnesses(report).map(row => [row.rule_id, row]));
+  const ids = state.policy.rules.rules.map(rule => rule.id);
+  const head = make("tr", {}, make("th", {class: "plainhead", scope: "col"}, "Case"), make("th", {class: "plainhead", scope: "col"}, "Expected"),
+    ...ids.map(id => make("th", {scope: "col"}, id)), make("th", {class: "plainhead", scope: "col"}, "Outcome"),
+    make("th", {class: "plainhead", scope: "col"}, make("span", {class: "vh"}, "Remove")));
+  const body = report.cases.map((row, index) => {
+    const results = new Map(row.evaluation.rule_results.map(item => [item.rule_id, item]));
+    const alone = row.evaluation.rule_results.filter(item => !item.passed).length === 1;
+    return make("tr", {"data-case": row.case_id},
+      make("th", {scope: "row"}, make("button", {type: "button", title: "Load this response", onclick: () => loadCase(index)}, row.case_id)),
+      make("td", {}, row.expected_passed ? "accepted" : "rejected"),
+      ...ids.map(id => {
+        const item = results.get(id), kind = stateOf(item);
+        const label = {pass: "Passed", skip: "Skipped", fail: alone ? "Failed on its own" : "Failed with others"}[kind];
+        return make("td", {class: `cell ${kind === "fail" ? (alone ? "alone" : "shared") : kind}`, title: `${label}: ${item.reason_code}`},
+          make("span", {}, icon(ICONS[kind], label)));
+      }),
+      make("td", {class: row.matches_expectation ? "" : "wrong"}, row.matches_expectation ? "as expected"
+        : row.evaluation.passed !== row.expected_passed ? (row.evaluation.passed ? "accepted instead" : "rejected instead")
+          : `differs on ${row.rule_assertion_mismatches.join(", ")}`),
+      make("td", {}, make("button", {type: "button", class: "remove", "aria-label": `Remove ${row.case_id}`, onclick: () => removeCase(index)}, "Remove")));
+  });
+  const gaps = ids.filter(id => !own.get(id).first_isolated_case);
+  const foot = make("tr", {}, make("th", {scope: "row"}, "Rejected by this rule alone"), make("td", {}),
+    ...ids.map(id => {
+      const row = own.get(id);
+      return make("td", {class: row.first_isolated_case ? "" : "gap"}, row.first_isolated_case
+        ?? (row.observed_failure ? "Only fails with others" : "Never fails"));
+    }), make("td", {}), make("td", {}));
+  const wrong = report.mismatch_count;
+  const verdict = (wrong ? `${wrong} of ${plural(report.case_count, "case")} did not match the expected result. ` : report.case_count === 1 ? "The case matches. " : `All ${report.case_count} cases match. `)
+    + (gaps.length ? `${plural(gaps.length, "rule")} still need${gaps.length === 1 ? "s" : ""} a case of ${gaps.length === 1 ? "its" : "their"} own.` : "Every rule has a case of its own.");
+  target.replaceChildren(
+    make("p", {style: "margin-bottom:12px;font-weight:600", class: wrong ? "wrong" : ""}, verdict),
+    make("div", {class: "scroll", tabindex: "0", role: "region", "aria-label": "Suite results by case and rule"},
+      make("table", {}, make("thead", {}, head), make("tbody", {}, ...body), make("tfoot", {}, foot))),
+    make("div", {class: "legend"},
+      make("span", {class: "pass"}, icon("check"), "passed"),
+      make("span", {class: "shared"}, icon("x"), "failed with other rules"),
+      make("span", {class: "alone"}, make("span", {}, icon("x")), "failed on its own"),
+      make("span", {class: "skip"}, icon("minus"), "guard not met, skipped")));
+  markCurrent();
+}
+function setCases(cases) {
+  state.suite = cases.length ? new Map([["suite_version", state.suite?.get("suite_version") ?? "1.0"], ["cases", cases]]) : null;
+}
+function loadCase(index) {
+  const item = state.suite.get("cases")[index];
+  state.current = item.get("case_id");
+  $("response").value = Testbench.documentText(item.get("response")).trimEnd();
+  refresh();
+  $("response-editor").scrollTop = 0;
+  $("desk").scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+function removeCase(index) {
+  const cases = [...state.suite.get("cases")], [gone] = cases.splice(index, 1);
+  setCases(cases);
+  drawSuite();
+  drawCommands();
+  say(`Removed ${gone.get("case_id")}`);
+}
+$("add").addEventListener("submit", event => {
+  event.preventDefault();
+  // The last keystrokes may still be waiting for their evaluation.
+  clearTimeout(waiting);
+  refresh();
+  if (state.response.error) return say("Fix the response before you add it.");
+  if (!Testbench.isObject(state.response.value)) return say("A case needs a JSON object as its response.");
+  const id = $("case-id").value.trim(), cases = [...(state.suite?.get("cases") ?? [])];
+  const added = caseMap(id, $("case-expected").value === "true", state.response.value);
+  const next = new Map([["suite_version", state.suite?.get("suite_version") ?? "1.0"], ["cases", [...cases, added]]]);
+  try {
+    Testbench.validateSuite(next);
+  } catch (error) {
+    $("case-id").focus();
+    return say(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id) ? error.message
+      : "Use letters, digits, dots, dashes or underscores for the name.");
+  }
+  state.suite = next;
+  state.current = id;
+  $("case-id").value = "";
+  drawSuite();
+  drawCommands();
+  say(`Added ${id}`);
+});
+
+/* ---- commands ---- */
+function drawCommands() {
+  const tool = "constitutional-agent-testbench", suite = Boolean(state.suite);
+  $("terminal").textContent = [
+    "python -m pip install git+https://github.com/EauDoon/constitutional-agent-testbench",
+    `${tool} evaluate policy.json response.json --format text --strict-exit`,
+    ...(suite ? [`${tool} run-suite policy.json suite.json --format text --strict-exit`, `${tool} witness-map policy.json suite.json`] : [])].join("\n");
+  $("workflow").textContent = ["name: Response policy", "on: [push, pull_request]", "permissions:", "  contents: read", "jobs:", "  policy:",
+    "    runs-on: ubuntu-latest", "    steps:", "      - uses: actions/checkout@v7",
+    "      # Replace main with a commit SHA to pin the version.",
+    "      - uses: EauDoon/constitutional-agent-testbench@main", "        with:", "          policy: policy.json",
+    suite ? "          suite: suite.json" : "          response: response.json"].join("\n");
+}
+for (const button of document.querySelectorAll("[data-copy]")) {
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($(button.dataset.copy).textContent);
+      say("Copied");
+    } catch {
+      getSelection().selectAllChildren($(button.dataset.copy));
+      say("Selected. Press Ctrl+C or Cmd+C to copy.");
+    }
+  });
+}
+function save(name, text) {
+  const link = make("a", {download: name, href: URL.createObjectURL(new Blob([text], {type: "application/json"}))});
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  say(`Saved ${name}`);
+}
+$("save-policy").addEventListener("click", () => save("policy.json", $("policy").value.trimEnd() + "\n"));
+$("save-suite").addEventListener("click", () => save("suite.json", Testbench.documentText(state.suite)));
+
+/* ---- input ---- */
+function refresh() {
+  state.policy = read("policy", parsed => {
+    parsed.rules = Testbench.validatePolicy(parsed.value);
+    return `${plural(parsed.rules.rules.length, "rule")}, schema ${parsed.rules.version}`;
+  });
+  state.response = read("response", parsed => {
+    Testbench.checkResponse(parsed.value);
+    return state.current ?? "";
+  });
+  const ready = !state.policy.error && !state.response.error;
+  state.report = ready ? Testbench.evaluate(state.policy.rules, state.response.value) : null;
+  if (!ready || !state.policy.rules.rules.some(rule => rule.id === state.selected)) state.selected = null;
+  drawResult();
+  drawEditors();
+  // The table depends on the policy and the suite, so typing in the response leaves it alone.
+  if (drawn.policy !== $("policy").value || drawn.suite !== state.suite) drawSuite();
+  markCurrent();
+  $("announce").textContent = !ready ? "Input needs a fix" : state.report.passed ? "Accepted" : "Rejected";
+}
+function load({policy, response, suite, current}) {
+  $("policy").value = policy.trimEnd();
+  $("response").value = response.trimEnd();
+  state.suite = suite ? Testbench.parse(suite).value : null;
+  state.sample = state.suite;
+  state.current = current ?? null;
+  state.selected = null;
+  for (const id of ["policy", "response"]) $(id + "-editor").scrollTop = 0;
+  refresh();
+  drawCommands();
+}
+let waiting;
+for (const id of ["policy", "response"]) {
+  $(id).addEventListener("input", () => {
+    if (id === "response") state.current = null;
+    // Keep the coloured text in step with typing, then evaluate after a short pause.
+    paint(id);
+    clearTimeout(waiting);
+    waiting = setTimeout(refresh, 140);
+  });
+}
+async function openFiles(files) {
+  const problems = [];
+  let opened = 0, policyOpened = false;
+  for (const file of files) {
+    let text, value;
+    try {
+      if (file.size > 1000000) throw new Testbench.InputError("INVALID_JSON_INPUT", "it is larger than 1,000,000 bytes");
+      text = Testbench.decode(await file.arrayBuffer());
+      value = Testbench.parse(text).value;
+      const has = key => Testbench.isObject(value) && value.has(key);
+      if (has("rules") && has("policy_id")) { $("policy").value = text.trimEnd(); policyOpened = true; }
+      else if (has("cases") && has("suite_version")) { Testbench.validateSuite(value); state.suite = value; state.current = null; }
+      else { $("response").value = text.trimEnd(); state.current = null; }
+      opened++;
+    } catch (error) {
+      // A dropped folder, or a file that moved, fails in the browser's own reader.
+      const known = error instanceof Testbench.InputError;
+      problems.push(`${file.name}: ${known ? error.details.why ?? error.message : "the browser cannot read it"}`);
+    }
+  }
+  // An example's cases say nothing about the reader's own policy.
+  if (policyOpened && state.suite === state.sample) { state.suite = null; state.current = null; }
+  refresh();
+  drawCommands();
+  say(problems.length ? problems.join(" ") : `Opened ${plural(opened, "file")}`);
+}
+$("open").addEventListener("change", event => { openFiles([...event.target.files]); event.target.value = ""; });
+for (const type of ["dragover", "dragleave", "drop"]) {
+  addEventListener(type, event => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    document.body.classList.toggle("drop", type === "dragover");
+    if (type === "drop") openFiles([...event.dataTransfer.files]);
+  });
+}
+
+/* ---- theme and start ---- */
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const isDark = () => (document.documentElement.dataset.theme ?? (systemDark.matches ? "dark" : "light")) === "dark";
+function drawTheme() {
+  $("theme").setAttribute("aria-label", `Switch to ${isDark() ? "light" : "dark"} theme`);
+  $("theme").querySelector("use").setAttribute("href", isDark() ? "#i-sun" : "#i-moon");
+}
+$("theme").addEventListener("click", () => { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; drawTheme(); });
+systemDark.addEventListener("change", drawTheme);
+drawTheme();
+const own = embedded("initial");
+if (own) $("example").add(new Option("Your documents", "own"));
+for (const [index, item] of EXAMPLES.entries()) $("example").add(new Option(item.title, String(index)));
+$("example").addEventListener("change", event => load(event.target.value === "own" ? own : EXAMPLES[Number(event.target.value)]));
+load(own ?? EXAMPLES[0]);
+</script>
+</body>
+</html>
