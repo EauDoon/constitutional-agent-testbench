@@ -12,18 +12,34 @@ _NO_REFERENCE = object()
 
 def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
                  apply_expectations: bool = False, replace_expectations: bool = False,
-                 restore_order: Any = _NO_REFERENCE, restore_labels: bool = False) -> dict[str, Any]:
+                 restore_order: Any = _NO_REFERENCE, restore_labels: bool = False,
+                 renames: list[list[str]] | None = None, require_consistent: bool = False) -> dict[str, Any]:
     """Append strictly, retry imports, update expectations or reassemble reviewed shards."""
     from .common import canonical_json
     from .inspection import inspect_suite
 
     if sum((skip_identical, apply_expectations, replace_expectations, restore_labels, restore_order is not _NO_REFERENCE)) > 1:
         raise WorkflowInputError("Choose only one merge mode.")
+    if renames is not None and not restore_labels:
+        raise WorkflowInputError("Use explicit renames only when restoring labels.")
     left, right = validate_suite(suite), validate_suite(incoming)
     if left["suite_version"] != right["suite_version"]:
         raise SuiteInputError("Merged suites must use the same version.")
     if restore_labels:
         prior = {case["case_id"]: case for case in right["cases"]}
+        if renames is not None:
+            from .inspection import diff_suites
+            possible = {(row["removed_id"], row["added_id"])
+                        for row in diff_suites(right, left)["possible_renames"]}
+            if not isinstance(renames, list) or not renames:
+                raise WorkflowInputError("Specify at least one reviewed rename.")
+            for pair in renames:
+                if (not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(k, str) for k in pair)
+                        or (pair[0], pair[1]) not in possible):
+                    raise WorkflowInputError("Each rename must be a distinct unique unchanged response match.")
+                old_id, new_id = pair
+                possible.remove((old_id, new_id))
+                prior[new_id] = {**prior[old_id], "case_id": new_id}
         matched = False
         for index, case in enumerate(left["cases"]):
             old = prior.get(case["case_id"])
@@ -52,6 +68,8 @@ def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
                 if canonical_json(current["response"]) != canonical_json(case["response"]):
                     raise WorkflowInputError("A reviewed response differs from its source.")
             combined["cases"] = [reviewed[key] for key in order]
+        if require_consistent and not inspect_suite(combined)["consistent_expectations"]:
+            raise WorkflowInputError("Merged suite has contradictory expectations.")
         return bounded_artifact(combined)
 
     existing = {case["case_id"]: case for case in left["cases"]}
@@ -74,7 +92,7 @@ def merge_suites(suite: Any, incoming: Any, *, skip_identical: bool = False,
             target["expected_rules"] = item["expected_rules"]
         elif item.get("expected_rules"):
             target.setdefault("expected_rules", {}).update(item["expected_rules"])
-    if (apply_expectations or replace_expectations) and not inspect_suite(left)["consistent_expectations"]:
+    if (apply_expectations or replace_expectations or require_consistent) and not inspect_suite(left)["consistent_expectations"]:
         raise WorkflowInputError("The reviewed suite still has contradictory expectations.")
     return bounded_artifact(validate_suite(left))
 
