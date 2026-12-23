@@ -111,7 +111,7 @@ The package is typed. Its public functions are listed in [`__init__.py`](src/con
 | Check that rule order does not change a result | `check-order`, for two to seven rules and one response |
 | See how the modules and evidence fit together | [Evidence map](docs/architecture.html), open it from a checkout |
 
-Current package version: **2.11.0**. [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Provenance](PROVENANCE.md)
+Current package version: **2.12.0**. [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Provenance](PROVENANCE.md)
 
 ## License
 
