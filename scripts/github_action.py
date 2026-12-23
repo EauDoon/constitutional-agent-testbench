@@ -144,6 +144,8 @@ def run() -> bool:
 
 
 def main() -> int:
+    # Windows runners pipe the log through a legacy code page that cannot hold every path.
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     passed = False
     try:
         strict = _flag("STRICT")

@@ -65,7 +65,8 @@ def _constraint(values: list[Any]) -> dict[str, Any]:
 
 
 def _rule_id(path: str, kind: str, used: set[str]) -> str:
-    stem = path.lstrip("_-") or "field"
+    # A path may start with "_" and hold a segment such as "_"; an identifier may not.
+    stem = path.lstrip("_-.") or "field"
     base = f"{stem[:100]}.{kind.replace('_', '-')}"
     identifier, number = base, 2
     while identifier in used:

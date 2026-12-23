@@ -16,12 +16,12 @@ DEFAULTS = {"POLICY": "", "RESPONSE": "", "SUITE": "", "PROVE_RULES": "false", "
 
 
 class GitHubActionTests(unittest.TestCase):
-    def _run(self, **inputs):
+    def _run(self, *, wrapper=(), **inputs):
         with tempfile.TemporaryDirectory() as folder:
             summary, output = Path(folder) / "summary", Path(folder) / "output"
             environment = dict(os.environ, GITHUB_STEP_SUMMARY=str(summary), GITHUB_OUTPUT=str(output),
                                **{f"TESTBENCH_{key}": str(value) for key, value in (DEFAULTS | inputs).items()})
-            done = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "github_action.py")],
+            done = subprocess.run([sys.executable, "-I", *wrapper, str(ROOT / "scripts" / "github_action.py")],
                                   env=environment, capture_output=True, encoding="utf-8", timeout=60, check=False)
             self.assertEqual(done.stderr, "")
             passed = re.fullmatch(r"passed=(true|false)\n", output.read_text("utf-8")).group(1)
@@ -80,6 +80,19 @@ class GitHubActionTests(unittest.TestCase):
                     self.assertEqual((code, passed), (2, "false"))
                     self.assertRegex(log, expected)
             self.assertEqual(broken.read_text("utf-8"), '{\n"a" 1}')
+
+    def test_a_legacy_code_page_cannot_break_the_report(self):
+        # Isolated mode ignores PYTHONIOENCODING, so set the stream the way a Windows runner has it.
+        start = ("import runpy, sys; sys.stdout.reconfigure(encoding='cp1252'); "
+                 "runpy.run_path(sys.argv[1], run_name='__main__')")
+        with tempfile.TemporaryDirectory() as folder:
+            response = Path(folder) / "\u7b56\u7565.json"
+            response.write_text("{}", encoding="utf-8")
+            code, passed, log, summary = self._run(wrapper=("-c", start), STRICT="false", RESPONSE=response,
+                                                   POLICY=EXAMPLES / "policy.json")
+        self.assertEqual((code, passed), (0, "false"))
+        self.assertIn("\u7b56\u7565.json::FAIL", log)
+        self.assertIn("### FAIL", summary)
 
     def test_action_metadata_matches_the_script(self):
         action = (ROOT / "action.yml").read_text("utf-8")

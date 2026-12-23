@@ -1,5 +1,6 @@
 """The browser playground must agree with the Python evaluator and stay offline."""
 
+import base64
 import io
 import json
 import os
@@ -14,7 +15,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from constitutional_agent_testbench.cli import main
-from constitutional_agent_testbench.common import TestbenchError, parse_json_text
+from constitutional_agent_testbench.common import TestbenchError, load_json_stream, parse_json_text
 from constitutional_agent_testbench.evaluator import evaluate_response
 from constitutional_agent_testbench.playground import playground_html
 from constitutional_agent_testbench.policy import validate_policy
@@ -28,7 +29,7 @@ NODE = shutil.which("node")
 RUNNER = """
 const vm = require("node:vm"), fs = require("node:fs");
 const {engine, vectors} = JSON.parse(fs.readFileSync(0, "utf8"));
-const context = vm.createContext({TextEncoder});
+const context = vm.createContext({TextEncoder, TextDecoder});
 const T = vm.runInContext(engine + ";Testbench", context);
 const attempt = work => {
   try { return work(); } catch (error) {
@@ -37,7 +38,8 @@ const attempt = work => {
     return {error: rest};
   }
 };
-const results = vectors.map(({policy, response, suite}) => attempt(() => {
+const results = vectors.map(({policy, response, suite, bytes}) => attempt(() => {
+  if (bytes !== undefined) return {pretty: T.pretty(T.parse(T.decode(Buffer.from(bytes, "base64"))).value)};
   const rules = T.validatePolicy(T.parse(policy).value);
   if (suite === undefined) return T.evaluate(rules, T.parse(response).value);
   const report = T.evaluateSuite(rules, T.parse(suite).value);
@@ -153,11 +155,18 @@ def _vectors():
                         for key, name in (("policy", policy), ("response", response))})
     vectors.append({"policy": (EXAMPLES / "release-approval/policy-after.json").read_text("utf-8"),
                     "suite": (EXAMPLES / "release-approval/suite-before.json").read_text("utf-8")})
+    # Whole files, as "Open files" reads them. The last response is small as text and too large once canonical.
+    vectors += [{"bytes": base64.b64encode(data).decode()} for data in (
+        b'{"a": 1}', b'\xef\xbb\xbf{"a": 1}', b'{"a": "\xff"}', '{"a": 1}'.encode("utf-16"), b'{"a": "\xc3\xa9"}')]
+    vectors.append({"policy": simple, "response": '{"a": [' + ",".join(["1e15"] * 60000) + "]}"})
     return vectors
 
 
 def _expected(vector):
     try:
+        if "bytes" in vector:
+            document = load_json_stream(io.BytesIO(base64.b64decode(vector["bytes"])))
+            return {"pretty": json.dumps(document, indent=2, ensure_ascii=False)}
         policy = validate_policy(parse_json_text(vector["policy"]))
         if "suite" not in vector:
             return evaluate_response(policy, parse_json_text(vector["response"]))

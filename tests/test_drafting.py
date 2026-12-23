@@ -60,6 +60,11 @@ class DraftPolicyTests(unittest.TestCase):
             for response in responses:
                 self.assertTrue(evaluate_response(policy, response)["passed"], (policy, response))
 
+    def test_a_path_of_underscores_still_gets_a_valid_rule_id(self):
+        policy = draft_policy([{"_": {"a": 1, "_-": {"_": 2}}, "__": 3}])
+        self.assertEqual([(rule["path"], rule["rule_id"]) for rule in policy["rules"]],
+                         [("_.a", "a.type"), ("_._-._", "field.type"), ("__", "field.type-2")])
+
     def test_unusable_samples_are_refused(self):
         for responses in ({}, [], [1], [{"a": 1}, {"b": 1}], [{}], [{"not addressable": 1}],
                           [{f"f{index}": 1 for index in range(257)}], [{"a": 1}] * 1001):
