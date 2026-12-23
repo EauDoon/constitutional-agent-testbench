@@ -803,8 +803,9 @@ const Testbench = (() => {
 const $ = id => document.getElementById(id);
 const embedded = id => JSON.parse($(id).textContent);
 const EXAMPLES = embedded("examples");
-const SCALE_LIMIT = 200000;
-const state = {suite: null, suiteError: null, current: null, selected: null, policy: null, response: null, report: null};
+// Past these sizes, colour costs more than it helps. They also bound the arguments of one append call.
+const SCALE_LIMIT = 200000, LINE_LIMIT = 5000;
+const state = {suite: null, sample: null, suiteError: null, current: null, selected: null, policy: null, response: null, report: null};
 
 function make(tag, options = {}, ...children) {
   const node = document.createElement(tag);
@@ -925,13 +926,15 @@ function paint(id, notes = new Map(), marked = null) {
   const plain = text.length > SCALE_LIMIT;
   editor.classList.toggle("plain", plain);
   const lines = text.split("\n");
-  back.replaceChildren(...lines.map((line, index) => {
+  const rows = document.createDocumentFragment();
+  lines.forEach((line, index) => {
     const found = notes.get(index + 1);
     const row = make("div", {class: "line" + (marked === index + 1 ? " mark" : found ? " hit" : "")},
-      make("i", {}, String(index + 1)), make("span", {class: "t"}, ...(plain ? [line] : colour(line))));
+      make("i", {}, String(index + 1)), make("span", {class: "t"}, ...(plain || line.length > LINE_LIMIT ? [line] : colour(line))));
     if (found?.length) row.append(make("em", {}, found[0] + (found.length > 1 ? `, and ${found.length - 1} more` : "")));
-    return row;
-  }));
+    rows.append(row);
+  });
+  back.replaceChildren(rows);
 }
 function reveal(id, line) {
   const editor = $(id + "-editor"), top = 10 + (line - 1) * 21;
@@ -1216,6 +1219,7 @@ function load({policy, response, suite, current}) {
   $("policy").value = policy.trimEnd();
   $("response").value = response.trimEnd();
   state.suite = suite ? Testbench.parse(suite).value : null;
+  state.sample = state.suite;
   state.current = current ?? null;
   state.selected = null;
   for (const id of ["policy", "response"]) $(id + "-editor").scrollTop = 0;
@@ -1234,7 +1238,7 @@ for (const id of ["policy", "response"]) {
 }
 async function openFiles(files) {
   const problems = [];
-  let opened = 0;
+  let opened = 0, policyOpened = false;
   for (const file of files) {
     let text, value;
     try {
@@ -1242,7 +1246,7 @@ async function openFiles(files) {
       text = Testbench.decode(await file.arrayBuffer());
       value = Testbench.parse(text).value;
       const has = key => Testbench.isObject(value) && value.has(key);
-      if (has("rules") && has("policy_id")) $("policy").value = text.trimEnd();
+      if (has("rules") && has("policy_id")) { $("policy").value = text.trimEnd(); policyOpened = true; }
       else if (has("cases") && has("suite_version")) { Testbench.validateSuite(value); state.suite = value; state.current = null; }
       else { $("response").value = text.trimEnd(); state.current = null; }
       opened++;
@@ -1252,6 +1256,8 @@ async function openFiles(files) {
       problems.push(`${file.name}: ${known ? error.details.why ?? error.message : "the browser cannot read it"}`);
     }
   }
+  // An example's cases say nothing about the reader's own policy.
+  if (policyOpened && state.suite === state.sample) { state.suite = null; state.current = null; }
   refresh();
   drawCommands();
   say(problems.length ? problems.join(" ") : `Opened ${plural(opened, "file")}`);
