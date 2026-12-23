@@ -508,6 +508,12 @@ const Testbench = (() => {
     }
   }
 
+  /** Indented text, or the compact form when indentation would pass the input limit. */
+  function documentText(value) {
+    const text = pretty(value) + "\n";
+    return encoder.encode(text).length > MAX_BYTES ? canonical(value) : text;
+  }
+
   /* ---- policy ---- */
   function sameKeys(value, expected, label, location) {
     const missing = expected.filter(key => !value.has(key)).sort(compareText);
@@ -788,7 +794,7 @@ const Testbench = (() => {
     }
     return [...rows.values()].sort((a, b) => compareText(a.rule_id, b.rule_id));
   }
-  return {decode, parse, pretty, scalar, canonical, typeName, sizeOf, isObject, resolve, validatePolicy, checkResponse, evaluate, failedItems,
+  return {decode, parse, documentText, scalar, canonical, typeName, sizeOf, isObject, resolve, validatePolicy, checkResponse, evaluate, failedItems,
     validateSuite, evaluateSuite, witnesses, InputError};
 })();
 </script>
@@ -1114,7 +1120,7 @@ function setCases(cases) {
 function loadCase(index) {
   const item = state.suite.get("cases")[index];
   state.current = item.get("case_id");
-  $("response").value = Testbench.pretty(item.get("response"));
+  $("response").value = Testbench.documentText(item.get("response")).trimEnd();
   refresh();
   $("response-editor").scrollTop = 0;
   $("desk").scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
@@ -1128,6 +1134,9 @@ function removeCase(index) {
 }
 $("add").addEventListener("submit", event => {
   event.preventDefault();
+  // The last keystrokes may still be waiting for their evaluation.
+  clearTimeout(waiting);
+  refresh();
   if (state.response.error) return say("Fix the response before you add it.");
   if (!Testbench.isObject(state.response.value)) return say("A case needs a JSON object as its response.");
   const id = $("case-id").value.trim(), cases = [...(state.suite?.get("cases") ?? [])];
@@ -1181,7 +1190,7 @@ function save(name, text) {
   say(`Saved ${name}`);
 }
 $("save-policy").addEventListener("click", () => save("policy.json", $("policy").value.trimEnd() + "\n"));
-$("save-suite").addEventListener("click", () => save("suite.json", Testbench.pretty(state.suite) + "\n"));
+$("save-suite").addEventListener("click", () => save("suite.json", Testbench.documentText(state.suite)));
 
 /* ---- input ---- */
 function refresh() {

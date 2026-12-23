@@ -65,6 +65,17 @@ class DraftPolicyTests(unittest.TestCase):
         self.assertEqual([(rule["path"], rule["rule_id"]) for rule in policy["rules"]],
                          [("_.a", "a.type"), ("_._-._", "field.type"), ("__", "field.type-2")])
 
+    def test_the_size_limit_counts_the_data_and_not_its_indentation(self):
+        nested = [[[[1] * 9] * 9] * 9] * 9
+        for _ in range(18):
+            nested = [nested]
+        responses = [{"a": nested}, {"a": nested * 2}]
+        self.assertLess(len(json.dumps(responses)), 1_000_000)
+        self.assertGreater(len(json.dumps(responses, indent=2)), 1_000_000)
+        self.assertEqual(_rules(draft_policy(responses)), {"a": {"kind": "type", "types": ["array"]}})
+        with self.assertRaises(WorkflowInputError):
+            draft_policy([{"a": "x" * 1_000_000}])
+
     def test_unusable_samples_are_refused(self):
         for responses in ({}, [], [1], [{"a": 1}, {"b": 1}], [{}], [{"not addressable": 1}],
                           [{f"f{index}": 1 for index in range(257)}], [{"a": 1}] * 1001):

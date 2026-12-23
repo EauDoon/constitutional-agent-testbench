@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .common import MAX_JSON_NESTING, canonical_json, json_type_name
+from .common import (MAX_JSON_INPUT_BYTES, MAX_JSON_NESTING, bounded_canonical_json_size, canonical_json,
+                     ensure_json_value, json_type_name)
 from .evaluator import _compile, _evaluate_compiled
 from .policy import MAX_POLICY_RULES, _ALL_VALUE_TYPES, validate_policy
 from .suite import MAX_SUITE_CASES
-from .workflow import WorkflowInputError, bounded_artifact
+from .workflow import WorkflowInputError
 
 #: Below this many responses a repeated value is weak evidence of a constraint,
 #: so the draft declares only presence and type.
@@ -85,7 +86,11 @@ def draft_policy(responses: Any, *, policy_id: str = "drafted-policy",
     describes the sample. It is not evidence that the sample is correct.
     """
 
-    bounded_artifact(responses)
+    try:
+        ensure_json_value(responses, label="Responses")
+        bounded_canonical_json_size(responses, label="Responses", limit=MAX_JSON_INPUT_BYTES)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise WorkflowInputError("Responses exceed strict JSON limits.") from exc
     if (not isinstance(responses, list) or not 1 <= len(responses) <= MAX_SUITE_CASES
             or any(not isinstance(response, dict) for response in responses)):
         raise WorkflowInputError(
