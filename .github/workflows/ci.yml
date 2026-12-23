@@ -97,6 +97,11 @@ jobs:
           constitutional-agent-testbench import-decision-log examples/decision-logs/cedar-decisions.json --format cedar --input-path context --output imported.json
           constitutional-agent-testbench run-suite examples/conditional-policy.json imported.json > /dev/null
           constitutional-agent-testbench playground --smoke-test
+          constitutional-agent-testbench playground examples/policy.json examples/failing-response.json --export-html playground.html
+          constitutional-agent-testbench run-suite examples/policy.json examples/regression-suite.json --format junit --output report.xml --strict-exit
+          status=0; constitutional-agent-testbench evaluate examples/policy.json examples/failing-response.json --format text --strict-exit || status=$?; test "$status" -eq 1
+          python -c "import json; print(json.dumps([json.load(open('examples/passing-response.json', encoding='utf-8'))]))" | constitutional-agent-testbench draft-policy - --output drafted.json
+          constitutional-agent-testbench evaluate drafted.json examples/passing-response.json --strict-exit
           constitutional-agent-testbench lint-policy examples/policy.json --strict-exit
           constitutional-agent-testbench explain examples/policy.json examples/failing-response.json
           constitutional-agent-testbench generate-probes examples/policy.json
@@ -169,6 +174,46 @@ jobs:
           test "$(constitutional-agent-testbench --version)" = "constitutional-agent-testbench $(python -c 'import importlib.metadata as m; print(m.version("constitutional-agent-testbench"))')"
           constitutional-agent-testbench check-order "${GITHUB_WORKSPACE}/examples/policy.json" "${GITHUB_WORKSPACE}/examples/passing-response.json" | python -c "import json, sys; report=json.load(sys.stdin); assert report['coverage']['orders_evaluated'] == 120; assert report['coverage']['evaluations_performed'] == 360; assert report['conforms_within_coverage'] is True"
           python "${GITHUB_WORKSPACE}/scripts/verify_installed_workflow.py"
+
+  action:
+    name: GitHub Action on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Accept a proven suite
+        id: accepted
+        uses: ./
+        with:
+          policy: examples/release-approval/policy-after.json
+          suite: examples/release-approval/suite-after.json
+          prove-rules: true
+          junit: reports/policy.xml
+      - name: Reject a failing response
+        id: rejected
+        continue-on-error: true
+        uses: ./
+        with:
+          policy: examples/policy.json
+          response: examples/failing-response.json
+      - name: Check both outcomes
+        shell: bash
+        env:
+          ACCEPTED: ${{ steps.accepted.outputs.passed }}
+          REJECTED: ${{ steps.rejected.outputs.passed }}
+          REJECTED_OUTCOME: ${{ steps.rejected.outcome }}
+        run: |
+          test -s reports/policy.xml
+          test "$ACCEPTED" = true
+          test "$REJECTED" = false
+          test "$REJECTED_OUTCOME" = failure
 
   windows-installed-wheel:
     name: Windows installed wheel

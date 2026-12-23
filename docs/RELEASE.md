@@ -4,18 +4,13 @@ This guide covers how a version is chosen, prepared, tagged, published and
 verified. What each version changed is recorded in the
 [changelog](../CHANGELOG.md), not here.
 
-## Next release candidate: 0.7.0
-
-Reject an impossible expected pass in both singleton and duplicate fixture groups. Gate the release on the strict CLI behavior, preserving compatible partial assertions, and run the installed adopter workflow. No schema change is needed for this report field.
-
-Before tagging, review the complete diff since the last release, including earlier unreleased work, and verify the normal release checks against the exact candidate. This plan does not mark a published version.
-
 ## Versioning
 
 The package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-While the major version is 0, a minor bump marks backward-compatible features or
-a wave of related changes, and a patch bump marks fixes only. Declaring a stable
-1.0.0 API is a separate, explicit decision.
+A minor bump marks backward-compatible features, and a patch bump marks fixes only.
+A major bump marks a change that breaks a documented command, function, report field
+or exit code. The wording of messages, help and the `text`, `markdown` and `junit`
+formats is not part of that contract.
 
 The package version is independent of the schema versions: policy `1.0`,
 `1.1` and `1.2`, suite `1.0` and `1.1`, report `1.0`, receipt `1.0`, suite receipt `1.0`,
@@ -23,7 +18,7 @@ replay `1.0` and the `sha256-canonical-json-v1` digest algorithm. A schema
 version changes only through an explicit schema decision, never as a side
 effect of a release.
 
-Schema decision, package 0.7.0: policy schema `1.1` is added beside an unchanged
+Schema decision, package 2.0.0: policy schema `1.1` is added beside an unchanged
 `1.0`. It is a strict superset that adds the `type`, `range` and `length` rule
 kinds and the `VALUE_WRONG_TYPE`, `VALUE_OUT_OF_RANGE` and
 `VALUE_LENGTH_OUT_OF_RANGE` reason codes, which only `1.1` rules emit. Every
@@ -31,7 +26,7 @@ kinds and the `VALUE_WRONG_TYPE`, `VALUE_OUT_OF_RANGE` and
 suite receipt and replay digest are unchanged. Earlier packages reject `1.1`
 policies and suites that assert the new codes.
 
-Schema decision, next release: policy schema `1.2` is added beside unchanged
+Schema decision, package 2.0.0: policy schema `1.2` is added beside unchanged
 `1.0` and `1.1`. It is a strict superset of `1.1` that adds the optional `when`
 guard, the `compare` and `each` rule kinds, and the `RULE_NOT_APPLICABLE`,
 `VALUE_COMPARISON_FAILED` and `VALUE_ITEM_FAILED` reason codes, which only
@@ -50,7 +45,8 @@ it as `__version__`, and `constitutional-agent-testbench --version` prints it.
    `## [X.Y.Z] - YYYY-MM-DD` section grouped as Added, Changed and Fixed. Leave
    `## [Unreleased]` empty above it and update the link references at the end
    of the file.
-3. Add `release/vX.Y.Z-manifest.json` in the same shape as the previous
+3. Review the complete diff since the last tag, including earlier unreleased work.
+   Add `release/vX.Y.Z-manifest.json` in the same shape as the previous
    manifest: version, Python requirement, pinned build backend, the two
    artifact names and the `SHA256SUMS` sidecar.
 4. Update the `Current package version` line in `README.md`.
@@ -127,4 +123,6 @@ checkout or an unpacked source distribution as `python -m evals.runner`.
 
 Publication to PyPI is not automated and remains a separate decision. Versions
 before 0.6.0 have per-version manifests under `release/` but no tags or GitHub
-Releases, because no artifacts were retained for them.
+Releases, because no artifacts were retained for them. As of 23 Dec 2026, 0.6.0 is
+the only tagged version. Versions 2.0.0 through 2.11.0 were merged to `main` without a
+tag, so their changelog comparison links do not resolve until those tags exist.

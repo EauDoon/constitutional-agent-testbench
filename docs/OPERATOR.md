@@ -12,11 +12,12 @@ Use the installed `constitutional-agent-testbench` command after
 
 | Command | Purpose |
 | --- | --- |
+| `draft-policy` | Draft a policy that accepts every response in a JSON array you supply. |
 | `validate-policy` | Validate a policy and report its identifier and schema version. |
 | `evaluate` | Evaluate a response and return the overall result plus every rule result. |
 | `check-order` | Run PrecedenceTrace against one fixed response and two to seven declared peer rules. |
 | `generate-synthetic` | Produce a verified passing and failing case, either on standard output or in an explicitly selected file. |
-| `playground` | Open the offline policy playground, or run its headless smoke check. |
+| `playground` | Open the desktop playground, export the browser playground with `--export-html`, or run a headless smoke check. |
 | `lint-policy` | Identify exact-path conflicts, incompatible descendants, and duplicate constraints. |
 | `explain` | Show absent members, non-object parents, observed and expected JSON types and violated bounds without copying candidate values. |
 | `generate-probes` | Produce verified per-rule mutations and an executable fixture suite. |
@@ -44,8 +45,14 @@ Use the installed `constitutional-agent-testbench` command after
 | `import-decision-log` | Turn up to 256 logged decisions into a version 1.0 suite with the engine's verdict as `expected_passed`. |
 
 Operational results and controlled errors are JSON with sorted object keys;
-help remains plain text. Unknown commands or options and missing or extra
-arguments return `INVALID_COMMAND` with a usage hint without echoing tokens.
+help remains plain text. `evaluate` and `run-suite` also accept `--format text`,
+`markdown` or `junit`; the [CI guide](CI.md) compares them. JSON is the stable contract.
+
+Unknown commands or options and missing or extra arguments return
+`INVALID_COMMAND`. The message names the option or argument to correct and never
+echoes what was typed. `INVALID_JSON_INPUT` adds `argument`, the command argument
+that could not be read, and `line` and `column` when the parser stopped at a known
+position. It never includes a path or input content.
 
 Every JSON input argument of every command except `playground` accepts `-` for
 bounded strict JSON on standard input. At most one input argument may use
@@ -115,6 +122,31 @@ pass. All rules still participate. Input content never selects authority,
 executes an action, or overrides another policy. Runtime dependencies remain
 limited to Python's standard library.
 
+## Draft a policy from accepted responses
+
+`draft-policy RESPONSES` reads a JSON array of 1 to 256 response objects and returns
+a schema 1.1 policy that accepts all of them. It checks each response against the
+draft before it writes anything.
+
+```text
+constitutional-agent-testbench draft-policy accepted.json --policy-id release-gate --output policy.json
+constitutional-agent-testbench draft-policy accepted.json --with-notes
+```
+
+- Only a field present in every response gets a rule. A field inside an object
+  replaces a rule for the object itself.
+- With fewer than four responses, the draft declares presence and type only.
+- With four or more, a field that is always `false` or always `[]` gets that rule.
+  Text with at most eight distinct values, each seen at least twice, becomes an
+  allowed set.
+- Numbers get a type and no range, because a sample cannot show where a limit is.
+
+`--with-notes` wraps the policy as `policy` and adds the fields seen in some
+responses only, the parents of keys that a policy path cannot name, and whether
+values were considered. A draft describes the sample. Read every rule, then add the
+limits and conditions that you know and the sample cannot show. A draft contains
+values from your responses.
+
 ## Author and debug
 
 ```text
@@ -131,7 +163,11 @@ also lists `expected_types`, the JSON types that could satisfy the rule, derived
 from the policy alone (`null` for `required_field`, which accepts any type;
 `number` brings in `integer`). When the path resolves, `observed_type` names the
 type found there, so an observed type outside `expected_types` diagnoses a type
-failure, such as `0` under a `false` rule. A failed schema 1.1 `range` rule on a
+failure, such as `0` under a `false` rule. A failed `each` rule adds
+`failed_item_count` and `failed_items`, the zero-based positions of up to 20 items
+that broke the rule. A `compare` rule also resolves its second path, in
+`other_resolution` with `other_at` or `other_observed_type`, so `FIELD_MISSING` says
+which side is absent. A failed schema 1.1 `range` rule on a
 number, or `length` rule on a string, array or object, adds `violated_bound`:
 `minimum` or `maximum`. Explanations include declared paths, rule identifiers and
 type names, but no response or constraint values, lengths or digests.
@@ -341,7 +377,7 @@ Existing playground and output-path exceptions remain unchanged. Inputs retain
 the 1,000,000-byte, 32-level, and 100,000-node limits. Suites contain 1 to 256
 cases. Suites, probes and order checks validate and compile the policy once and
 reuse it for every case, so per-case cost does not grow with policy size; the
-32,000,000-byte policy-work charges that suites and probes carried before 0.7.0
+32,000,000-byte policy-work charges that suites and probes carried before 2.0.0
 are retired. Lint charges at most 32,000,000 bytes of descendant comparison work.
 Targeted probes support at most 64 rules and cap accumulating and formatted
 output at 1,000,000 bytes. Receipts have the same formatted output cap.
@@ -350,8 +386,23 @@ reducing synthetic domains is an explicit operator decision.
 
 The library exposes the same functions through `constitutional_agent_testbench`.
 Returned diagnostics, suite reports, comparisons, and receipts omit raw candidate
-values. The unchanged Tk playground remains a single-response editor; these new
-operator capabilities are available through the CLI and library.
+values.
+
+## Playgrounds
+
+The browser playground is one HTML file, [`docs/playground.html`](playground.html).
+It edits a policy, a response and a suite, shows each failure on its line, and shows
+which rules reject a case on their own. It runs its own copy of the evaluator in
+JavaScript. `tests/test_playground_page.py` compares that copy with the Python
+evaluator, including error codes, on more than 11,000 cases. A content security
+policy blocks every network request, and the page stores nothing between visits.
+
+`playground POLICY RESPONSE --export-html PATH` writes the same page with your
+documents loaded. **The exported file contains both documents.** After a change to an
+example, run `python scripts/refresh_playground.py`; `--check` detects a stale page.
+
+`playground` without that option opens the desktop editor, which needs Tk and checks
+one response at a time.
 
 ## Refresh the policy evidence map
 
