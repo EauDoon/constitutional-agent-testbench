@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Keep prior reviewers when expanding a grouped split and export only previously unseen response content for replay.
+
 - Restore labels across explicitly reviewed renames and check assembled shards for contradictions before writing.
 
 - Review label changes across unique possible case renames and distribute verdicts without splitting response groups.

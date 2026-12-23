@@ -491,6 +491,10 @@ def _parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
         if len(parsed.rule) != 1:
             raise CliUsageError("Supply --rule only once for select-outcomes.")
         parsed.rule = parsed.rule[0]
+    if parsed.command == "shard-suite" and parsed.extend_from is not None:
+        if len(parsed.extend_from) != 1:
+            raise CliUsageError("Supply --extend-from only once.")
+        parsed.extend_from = parsed.extend_from[0]
     if parsed.command == "merge-suites" and parsed.restore_order is not None:
         if len(parsed.restore_order) != 1:
             raise CliUsageError("Supply --restore-order only once.")
@@ -544,6 +548,7 @@ def _guard_output(arguments):
         destination = Path(output)
         inputs = [getattr(arguments, field, None) for field in fields]
         inputs.append(getattr(arguments, "restore_order", None))
+        inputs.append(getattr(arguments, "extend_from", None))
         inputs.extend(path for _, path in getattr(arguments, "member", ()))
         inputs.extend(path for _, path in getattr(arguments, "copy", ()))
         inputs.extend(path for _, _, path in getattr(arguments, "item", ()))
@@ -721,6 +726,8 @@ def _run_command(arguments: argparse.Namespace) -> dict[str, Any]:
         fields = COMMANDS[arguments.command][0]
         if arguments.command == "merge-suites":
             fields = (*fields, "restore_order")
+        if arguments.command == "shard-suite":
+            fields = (*fields, "extend_from")
         if sum(getattr(arguments, field) == "-" for field in fields) > 1:
             raise CliUsageError("Only one JSON input may be read from standard input per command.")
         return run_operation(arguments, _load_json_argument)
