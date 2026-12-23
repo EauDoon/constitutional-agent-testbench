@@ -534,6 +534,42 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertTrue(result["no_new_mismatches"])
         self.assertEqual(result["assertion_changes"][0]["verdict_change"], "recovery")
 
+    def test_keyed_import_can_remove_the_join_field_without_touching_nested_data(self):
+        rows = [{"ticket": "b", "nested": {"ticket": "keep"}}, {"ticket": "a"}]
+        path = self.save("responses", rows)
+        args = ("import-responses", path, "-", "--drop-id-field")
+        labels = json.dumps({"a": False, "b": True})
+        self.assertEqual(self.call(*args, stdin="[true, false]")[0], 2)
+        code, out = self.call(*args, "--id-field", "ticket", stdin=labels)
+        self.assertEqual(code, 0)
+        self.assertEqual(out["cases"], [
+            dict(case_id="b", response={"nested": {"ticket": "keep"}}, expected_passed=True),
+            dict(case_id="a", response={}, expected_passed=False)])
+        self.assertEqual(json.loads(Path(path).read_bytes()), rows)
+        self.assertEqual(self.call(*args, "--id-field", "ticket", stdin='{"a": true}')[0], 2)
+
+    def test_any_and_all_rule_selection_require_actual_assertions_for_matching(self):
+        current = policy()
+        current["rules"].append(dict(rule_id="s", kind="false", path="extra"))
+        policy_file = self.save("both", current)
+        cases = suite()
+        cases["suite_version"] = "1.1"
+        cases["cases"][2]["response"]["extra"] = False
+        missing = {"passed": False, "reason_code": "FIELD_MISSING"}
+        cases["cases"][0]["expected_rules"] = {"s": missing}
+        cases["cases"][1]["expected_rules"] = {"r": missing, "s": missing}
+        cases["cases"][2]["expected_rules"] = {"s": missing}
+        args = ("select-outcomes", policy_file, self.save("labels", cases), "-")
+        for mode, union, intersection in [("failed", [0, 1, 2], [1]), ("matched", [0, 1], [1]),
+                                           ("mismatched", [2], []), ("passed", [0, 2], [])]:
+            for flag, indexes in (("--any-rule", union), ("--all-rule", intersection)):
+                code, result = self.call(*args, flag, "r", flag, "s", stdin=json.dumps(mode))
+                self.assertEqual(code, 0 if indexes else 2)
+                if indexes:
+                    self.assertEqual(result["cases"], [cases["cases"][i] for i in indexes])
+        for extra in [("--any-rule", "r"), ("--any-rule", "unknown"), ("--all-rule", "s"), ("--rule", "s")]:
+            self.assertEqual(self.call(*args, "--any-rule", "r", *extra, stdin='"failed"')[0], 2)
+
     def test_keyed_import_preserves_response_order_and_refuses_ambiguous_labels(self):
         responses = [{"ticket": "b", "n": 2}, {"ticket": "a", "n": 1}]
         output = self.root / "prior.json"

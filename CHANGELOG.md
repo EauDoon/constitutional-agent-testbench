@@ -13,6 +13,8 @@ original wording.
 
 ### Corpus review
 
+- Keep join keys out of imported responses and select cases meeting any or all requested rule outcomes.
+
 - Keep prior reviewers when expanding a grouped split and export only previously unseen response content for replay.
 
 - Restore labels across explicitly reviewed renames and check assembled shards for contradictions before writing.

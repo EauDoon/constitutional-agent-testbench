@@ -337,27 +337,40 @@ def shard_suite(suite: Any, partition: Any, *,
 
 
 def select_outcomes(policy: Policy | dict[str, Any], suite: Any, selection: Any, *,
-                    rule: str | None = None) -> dict[str, Any]:
+                    rule: str | None = None, any_rules: list[str] | None = None,
+                    all_rules: list[str] | None = None) -> dict[str, Any]:
     """Select an observed cohort while preserving original expectation intent."""
     bounded_artifact(selection)
     if not isinstance(selection, str) or selection not in {"mismatched", "matched", "passed", "failed"}:
         raise WorkflowInputError("Outcome selection must be mismatched, matched, passed or failed.")
     fixtures = validate_suite(suite)
     report = evaluate_suite(policy, fixtures)
+    if sum(mode is not None for mode in (rule, any_rules, all_rules)) > 1:
+        raise WorkflowInputError("Choose one rule selection mode.")
+    rules = [rule] if rule is not None else any_rules if any_rules is not None else all_rules
+    if rules is not None:
+        known = {row["rule_id"] for row in report["cases"][0]["evaluation"]["rule_results"]}
+        if (not isinstance(rules, list) or not rules or any(not isinstance(k, str) or k not in known for k in rules)
+                or len(set(rules)) != len(rules)):
+            raise WorkflowInputError("Choose distinct rule IDs from the current policy.")
+
     selected = []
     for case, observed in zip(fixtures["cases"], report["cases"], strict=True):
-        actual = observed["evaluation"]["passed"]
-        matches = observed["matches_expectation"]
-        if rule is not None:
-            result = next((row for row in observed["evaluation"]["rule_results"] if row["rule_id"] == rule), None)
-            if result is None:
-                raise WorkflowInputError("Choose a rule from the current policy.")
-            actual = result["passed"]
-            if selection in ("matched", "mismatched"):
-                if rule not in case.get("expected_rules", {}):
-                    continue
-                matches = rule not in observed["rule_assertion_mismatches"]
-        if {"mismatched": not matches, "matched": matches, "passed": actual, "failed": not actual}[selection]:
+        if rules is None:
+            actual = observed["evaluation"]["passed"]
+            matches = observed["matches_expectation"]
+            keep = {"mismatched": not matches, "matched": matches, "passed": actual, "failed": not actual}[selection]
+        else:
+            if selection in ("passed", "failed"):
+                hits = {row["rule_id"] for row in observed["evaluation"]["rule_results"]
+                        if row["passed"] == (selection == "passed")}
+            else:
+                # Missing assertions cannot prove agreement or disagreement.
+                asserted = set(case.get("expected_rules", {}))
+                mismatch = set(observed["rule_assertion_mismatches"])
+                hits = asserted - mismatch if selection == "matched" else asserted & mismatch
+            keep = hits.issuperset(rules) if all_rules is not None else not hits.isdisjoint(rules)
+        if keep:
             selected.append(case)
     if not selected:
         raise WorkflowInputError("No cases match the requested outcome; no suite was produced.")
@@ -417,7 +430,8 @@ def select_unasserted(policy: Policy | dict[str, Any], suite: Any, *,
     return bounded_artifact(fixtures)
 
 
-def import_responses(responses: Any, expectations: Any, *, id_field: str | None = None) -> dict[str, Any]:
+def import_responses(responses: Any, expectations: Any, *, id_field: str | None = None,
+                     drop_id_field: bool = False) -> dict[str, Any]:
     """Create fixtures from explicit verdicts by position or matching response ID."""
     bounded_artifact(responses)
     bounded_artifact(expectations)
@@ -431,6 +445,8 @@ def import_responses(responses: Any, expectations: Any, *, id_field: str | None 
             "expectation per response."
         )
     if id_field is None:
+        if drop_id_field:
+            raise WorkflowInputError("Dropping the ID field requires a keyed import.")
         identifiers = [f"case-{index:03d}" for index in range(1, len(responses) + 1)]
     else:
         if not isinstance(id_field, str) or not id_field.strip() or not isinstance(expectations, dict):
@@ -441,6 +457,8 @@ def import_responses(responses: Any, expectations: Any, *, id_field: str | None 
                 or any(type(value) is not bool for value in expectations.values())):
             raise WorkflowInputError("Each distinct response ID must match exactly one boolean verdict.")
         expectations = [expectations[key] for key in identifiers]
+        if drop_id_field:
+            responses = [{name: value for name, value in row.items() if name != id_field} for row in responses]
     fixtures = {"suite_version": "1.0", "cases": [
         {"case_id": key, "response": response, "expected_passed": expected}
         for key, response, expected in zip(identifiers, responses, expectations, strict=True)]}
