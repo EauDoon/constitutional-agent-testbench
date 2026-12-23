@@ -11,6 +11,11 @@ original wording.
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-23
+
+The first tagged release since 0.6.0. It also contains the changes listed under
+2.0.0 to 2.11.0 in the [changelog](https://github.com/EauDoon/constitutional-agent-testbench/blob/main/CHANGELOG.md), which reached `main` without a release.
+
 ### First use
 
 - Try a policy in a browser. `docs/playground.html` is one offline page that edits a policy, a response and a suite, marks each failure on its line and shows which rules reject a case on their own. `playground --export-html PATH` writes it with your documents loaded.
@@ -641,17 +646,18 @@ Public source release on 27 July 2026.
 - Added verified synthetic passing and failing case generation.
 - Added the local standard-library-only command-line interface.
 
-[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.11.0...HEAD
-[2.11.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.10.0...v2.11.0
-[2.10.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.9.0...v2.10.0
-[2.9.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.8.0...v2.9.0
-[2.8.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.7.0...v2.8.0
-[2.7.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.6.0...v2.7.0
-[2.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.5.0...v2.6.0
-[2.5.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.4.0...v2.5.0
-[2.4.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.3.0...v2.4.0
-[2.3.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.2.0...v2.3.0
-[2.2.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.1.0...v2.2.0
-[2.1.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.0.0...v2.1.0
-[2.0.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...v2.0.0
+[Unreleased]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v2.12.0...HEAD
+[2.12.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...v2.12.0
+[2.11.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/79a6edec6469...db316f4e2832
+[2.10.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/b48391b62e74...79a6edec6469
+[2.9.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/01ef0e15eb1d...b48391b62e74
+[2.8.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/075836ab79d7...01ef0e15eb1d
+[2.7.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/40f85948af59...075836ab79d7
+[2.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/ce4d915975f5...40f85948af59
+[2.5.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/f047d1b98478...ce4d915975f5
+[2.4.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/0e2edd49c75b...f047d1b98478
+[2.3.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/ad8422915c77...0e2edd49c75b
+[2.2.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/c16008961ac9...ad8422915c77
+[2.1.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/08f90b9d64f9...c16008961ac9
+[2.0.0]: https://github.com/EauDoon/constitutional-agent-testbench/compare/v0.6.0...08f90b9d64f9
 [0.6.0]: https://github.com/EauDoon/constitutional-agent-testbench/releases/tag/v0.6.0

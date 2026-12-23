@@ -123,6 +123,6 @@ checkout or an unpacked source distribution as `python -m evals.runner`.
 
 Publication to PyPI is not automated and remains a separate decision. Versions
 before 0.6.0 have per-version manifests under `release/` but no tags or GitHub
-Releases, because no artifacts were retained for them. As of 23 Dec 2026, 0.6.0 is
-the only tagged version. Versions 2.0.0 through 2.11.0 were merged to `main` without a
-tag, so their changelog comparison links do not resolve until those tags exist.
+Releases, because no artifacts were retained for them.
+Versions 2.0.0 to 2.11.0 reached `main` without a tag. Their changelog links compare
+commits, and 2.12.0 is the first tagged release that contains them.
