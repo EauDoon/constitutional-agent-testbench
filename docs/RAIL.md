@@ -11,7 +11,7 @@ owners:
 
 The agent that proposes an action never holds the authorizer key, so it cannot
 approve its own action. This page walks one refund through both sides. Every
-outcome below was observed against Consequence Rail `main` at `aec71b1` on
+outcome below was observed against Consequence Rail `main` at `97d03b5` on
 28 Nov 2026 (SGT), and `scripts/rail_interop.py` repeats the check in CI
 against the rail's current `main`.
 
