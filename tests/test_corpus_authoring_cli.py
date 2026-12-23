@@ -85,6 +85,48 @@ class CorpusAuthoringCliTests(unittest.TestCase):
         self.assertEqual(result["cases"], [case("new", 1, False), case("stable", 3, False)])
         self.assertEqual(self.call(*args, "--expectations-only")[1]["cases"], [case("stable", 3, False)])
 
+    def test_extend_review_assignments_without_moving_prior_cases(self):
+        original = suite()
+        more = suite()
+        more["cases"].reverse()
+        more["cases"].extend([dict(original["cases"][1], case_id="duplicate"),
+                              dict(original["cases"][0], case_id="new", response={"action": 1})])
+        expanded = self.save("expanded", more)
+        for mode in ("--group-responses", "--stratify-groups"):
+            parts = []
+            for index in range(2):
+                partition = self.save("part", {"index": index, "count": 2})
+                _, old = self.call("shard-suite", self.suite, partition, mode)
+                args = ("shard-suite", expanded, partition, mode, "--extend-from", self.suite)
+                code, result = self.call(*args)
+                self.assertEqual(code, 0)
+                ids = [case["case_id"] for case in result["cases"]]
+                self.assertEqual("duplicate" in ids, "missing" in ids)
+                self.assertTrue(all(case in result["cases"] for case in old["cases"]))
+                parts.extend(ids)
+            self.assertCountEqual(parts, [case["case_id"] for case in more["cases"]])
+        prior = Path(self.suite).read_bytes()
+        for extra in [("--extend-from", self.suite), ("--output", self.suite)]:
+            self.assertEqual(self.call(*args, *extra)[0], 2)
+        self.assertEqual(Path(self.suite).read_bytes(), prior)
+        self.assertEqual(self.call("shard-suite", expanded, partition, "--extend-from", self.suite)[0], 2)
+        self.assertEqual(self.call("shard-suite", "-", "-", mode, "--extend-from", self.suite)[0], 2)
+        more["cases"][0]["response"] = {"action": 0}
+        self.save("expanded", more)
+        self.assertEqual(self.call(*args)[0], 2)
+
+    def test_replay_only_novel_response_content_preserves_order_and_types(self):
+        incoming = suite()
+        incoming["cases"][0]["case_id"] = "renamed"
+        incoming["cases"][1]["expected_passed"] = True
+        incoming["cases"][2]["response"] = {"action": 0}
+        incoming["cases"].append(dict(incoming["cases"][-1], case_id="other"))
+        args = ("select-changes", self.suite, self.save("other", incoming), "--novel-responses")
+        self.assertEqual(self.call(*args)[1]["cases"], incoming["cases"][2:])
+        for flag in ("--removed", "--expectations-only", "--include-renames"):
+            self.assertEqual(self.call(*args, flag)[0], 2)
+        self.assertEqual(self.call("select-changes", self.suite, self.suite, "--novel-responses")[0], 2)
+
     def test_stratify_keeps_duplicate_groups_whole_and_spreads_verdicts(self):
         cases = [{"case_id": key, "response": {"n": n}, "expected_passed": bool(n % 2)}
                  for key, n in zip("abcdef", (1, 2, 1, 2, 3, 4))]

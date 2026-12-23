@@ -139,10 +139,20 @@ def select_conflicts(suite: Any) -> dict[str, Any]:
 
 def select_changes(suite: Any, incoming: Any, *,
                    removed: bool = False, expectations_only: bool = False,
-                   include_renames: bool = False) -> dict[str, Any]:
+                   include_renames: bool = False, novel_responses: bool = False) -> dict[str, Any]:
     """Export incoming additions and edits, or recover only removed original cases."""
     from .inspection import diff_suites
 
+    if novel_responses:
+        from .common import canonical_json
+        if removed or expectations_only or include_renames:
+            raise WorkflowInputError("Choose novel responses separately from other change modes.")
+        known = {canonical_json(case["response"]) for case in validate_suite(suite)["cases"]}
+        fresh = validate_suite(incoming)
+        fresh["cases"] = [case for case in fresh["cases"] if canonical_json(case["response"]) not in known]
+        if not fresh["cases"]:
+            raise WorkflowInputError("No previously unseen responses to export.")
+        return bounded_artifact(fresh)
     changes = diff_suites(suite, incoming)
     if include_renames and not expectations_only:
         raise WorkflowInputError("Rename review requires --expectations-only.")
@@ -255,9 +265,38 @@ def capture_assertions(policy: Policy | dict[str, Any], suite: Any, *,
     return bounded_artifact(validate_suite(fixtures))
 
 
+def _group_assignments(cases: list[dict[str, Any]], count: int, stratify: bool,
+                       previous: dict[str, int]) -> dict[str, int]:
+    """Load continuing groups first, then assign new groups in descending size order."""
+    from .common import canonical_json
+
+    groups: dict[str, list[bool]] = {}
+    for case in cases:
+        groups.setdefault(canonical_json(case["response"]), []).append(case["expected_passed"])
+    if len(groups) < count:
+        raise WorkflowInputError("Grouped shards require at least one distinct response per shard.")
+    sizes = [0] * count
+    passed = [0] * count
+    assignments = {}
+    for key in sorted(groups, key=lambda k: (k not in previous, -len(groups[k]))):
+        positives = sum(groups[key])
+        negatives = len(groups[key]) - positives
+        if key in previous:
+            target = previous[key]
+        elif stratify:
+            target = min(range(count), key=lambda j: (
+                sizes[j] > 0, positives * passed[j] + negatives * (sizes[j] - passed[j]), sizes[j], j))
+        else:
+            target = sizes.index(min(sizes))
+        sizes[target] += len(groups[key])
+        passed[target] += positives
+        assignments[key] = target
+    return assignments
+
+
 def shard_suite(suite: Any, partition: Any, *,
                 group_responses: bool = False, balance_verdicts: bool = False,
-                stratify_groups: bool = False) -> dict[str, Any]:
+                stratify_groups: bool = False, extend_from: Any = _NO_REFERENCE) -> dict[str, Any]:
     """Select one shard in source order, optionally keeping equal responses together."""
     from .common import canonical_json
 
@@ -271,6 +310,17 @@ def shard_suite(suite: Any, partition: Any, *,
     index, count = partition["index"], partition["count"]
     if sum((balance_verdicts, group_responses, stratify_groups)) > 1:
         raise WorkflowInputError("Choose a single shard allocation method.")
+    previous: dict[str, int] = {}
+    if extend_from is not _NO_REFERENCE:
+        if not (group_responses or stratify_groups):
+            raise WorkflowInputError("Use a grouped allocation mode when extending assignments.")
+        prior = validate_suite(extend_from)
+        by_id = {case["case_id"]: case for case in fixtures["cases"]}
+        if (prior["suite_version"] != fixtures["suite_version"]
+                or any(canonical_json(by_id.get(case["case_id"])) != canonical_json(case)
+                       for case in prior["cases"])):
+            raise WorkflowInputError("The expanded suite must contain every original case unchanged.")
+        previous = _group_assignments(prior["cases"], count, stratify_groups, {})
     if balance_verdicts:
         # Deal passes, then failures without resetting the rotation. This balances
         # each verdict and the combined workload, even when one class is rare.
@@ -278,30 +328,9 @@ def shard_suite(suite: Any, partition: Any, *,
         order = sorted(range(len(cases)), key=lambda i: not cases[i]["expected_passed"])
         fixtures["cases"] = [cases[i] for i in sorted(order[index::count])]
     elif group_responses or stratify_groups:
-        groups: dict[str, list[int]] = {}
-        for position, case in enumerate(fixtures["cases"]):
-            groups.setdefault(canonical_json(case["response"]), []).append(position)
-        if len(groups) < count:
-            raise WorkflowInputError("Grouped shards require at least one distinct response per shard.")
-        # Stable ties use the first occurrence, then the lowest shard index.
-        sizes = [0] * count
-        selected: set[int] = set()
-        passed = [0] * count
-        for positions in sorted(groups.values(), key=len, reverse=True):
-            positives = sum(fixtures["cases"][i]["expected_passed"] for i in positions)
-            negatives = len(positions) - positives
-            if stratify_groups:
-                # Prefer empty shards. Minimize the increase in squared loads
-                # by verdict, then break ties by total size and shard index.
-                target = min(range(count), key=lambda j: (
-                    sizes[j] > 0, positives * passed[j] + negatives * (sizes[j] - passed[j]), sizes[j], j))
-            else:
-                target = sizes.index(min(sizes))
-            sizes[target] += len(positions)
-            passed[target] += positives
-            if target == index:
-                selected.update(positions)
-        fixtures["cases"] = [case for pos, case in enumerate(fixtures["cases"]) if pos in selected]
+        assignments = _group_assignments(fixtures["cases"], count, stratify_groups, previous)
+        fixtures["cases"] = [case for case in fixtures["cases"]
+                             if assignments[canonical_json(case["response"])] == index]
     else:
         fixtures["cases"] = fixtures["cases"][index::count]
     return bounded_artifact(fixtures)
