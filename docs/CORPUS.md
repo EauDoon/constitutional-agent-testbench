@@ -280,6 +280,11 @@ object key order or assertions differ. The second contains the complement.
 Both preserve original order. Use `--exclude` alone to remove exact IDs.
 Unknown IDs and empty results return exit 2 without replacing the output.
 
+To replay only previously unseen response content, run
+`select-changes before.json after.json --novel-responses`. A new ID or
+edited verdict alone does not trigger replay. All incoming cases with novel
+content stay together in input order. An empty selection exits 2.
+
 ## Split a corpus across local CI jobs
 
 `shard-suite suite.json partition.json --output shard.json` accepts
@@ -287,6 +292,14 @@ Unknown IDs and empty results return exit 2 without replacing the output.
 zero-based; count cannot exceed case count. Every source case belongs to exactly
 one shard, and each shard is an executable nonempty suite. Partitioning depends
 on corpus order, so use the same corpus revision and count for every job.
+
+To grow a reviewed corpus, run `shard-suite expanded.json partition.json
+--stratify-groups --extend-from original.json` on each job. Use the same
+grouping mode and shard count as the original run. The earlier suite must
+remain intact, though case order may change. New duplicates follow their
+original reviewer. Remaining groups are balanced after accounting for that
+work. This reconstructs the original split from one reference suite. It
+cannot reconstruct earlier extensions from a different sequence of inputs.
 
 For grouped review with mixed verdicts, use `--stratify-groups` on every job.
 This standalone mode assigns the largest response groups first. It fills

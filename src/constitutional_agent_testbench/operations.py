@@ -267,6 +267,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--rule", action="append", metavar="ID",
                                 help="select by one rule, excluding unasserted cases from matched and mismatched")
         if name == "select-changes":
+            parser.add_argument("--novel-responses", action="store_true",
+                                help="replay incoming cases with response content absent from the earlier suite")
             parser.add_argument("--include-renames", action="store_true",
                                 help="include unique possible renames with edited labels in --expectations-only")
             parser.add_argument("--expectations-only", action="store_true",
@@ -274,6 +276,8 @@ def add_operation_parsers(subparsers: Any) -> None:
             parser.add_argument("--removed", action="store_true",
                                 help="export only deleted cases from the earlier suite in original order")
         if name == "shard-suite":
+            parser.add_argument("--extend-from", action="append", metavar="SOURCE",
+                                help="preserve grouped assignments made with the same mode and shard count")
             parser.add_argument("--stratify-groups", action="store_true",
                                 help="spread verdicts while keeping identical responses together")
             parser.add_argument("--balance-verdicts", action="store_true",
@@ -348,10 +352,12 @@ def run_operation(arguments: argparse.Namespace, load: Callable[[str], Any]) -> 
         return function(*inputs, rule=arguments.rule)
     if arguments.command == "select-changes":
         return function(*inputs, removed=arguments.removed, expectations_only=arguments.expectations_only,
-                        include_renames=arguments.include_renames)
+                        include_renames=arguments.include_renames, novel_responses=arguments.novel_responses)
     if arguments.command == "shard-suite":
+        reference = {} if arguments.extend_from is None else {"extend_from": load(arguments.extend_from)}
         return function(*inputs, group_responses=arguments.group_responses,
-                        balance_verdicts=arguments.balance_verdicts, stratify_groups=arguments.stratify_groups)
+                        balance_verdicts=arguments.balance_verdicts, stratify_groups=arguments.stratify_groups,
+                        **reference)
     if arguments.command == "select-suite":
         return function(*inputs, with_peers=arguments.with_peers, exclude=arguments.exclude)
     if arguments.command == "merge-suites":
