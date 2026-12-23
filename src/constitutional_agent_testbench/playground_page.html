@@ -301,6 +301,14 @@ const Testbench = (() => {
   class LimitError extends Error {}
 
   /* ---- strict JSON ---- */
+  // file.text() would drop a byte order mark and repair broken bytes, which the command line rejects.
+  function decode(bytes) {
+    try {
+      return new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(bytes);
+    } catch {
+      throw new InputError("INVALID_JSON_INPUT", "The requested input is not UTF-8 JSON without a byte order mark.");
+    }
+  }
   const isObject = value => value instanceof Map;
   const loneSurrogate = text => !text.isWellFormed();
   function typeName(value) {
@@ -780,7 +788,7 @@ const Testbench = (() => {
     }
     return [...rows.values()].sort((a, b) => compareText(a.rule_id, b.rule_id));
   }
-  return {parse, pretty, scalar, canonical, typeName, sizeOf, isObject, resolve, validatePolicy, evaluate, failedItems,
+  return {decode, parse, pretty, scalar, canonical, typeName, sizeOf, isObject, resolve, validatePolicy, checkResponse, evaluate, failedItems,
     validateSuite, evaluateSuite, witnesses, InputError};
 })();
 </script>
@@ -1182,7 +1190,7 @@ function refresh() {
     return `${plural(parsed.rules.rules.length, "rule")}, schema ${parsed.rules.version}`;
   });
   state.response = read("response", parsed => {
-    if (!Testbench.isObject(parsed.value)) throw new Testbench.InputError("INVALID_RESPONSE", "Candidate response must be a JSON object.");
+    Testbench.checkResponse(parsed.value);
     return state.current ?? "";
   });
   const ready = !state.policy.error && !state.response.error;
@@ -1222,7 +1230,7 @@ async function openFiles(files) {
     let text, value;
     try {
       if (file.size > 1000000) throw new Testbench.InputError("INVALID_JSON_INPUT", "it is larger than 1,000,000 bytes");
-      text = await file.text();
+      text = Testbench.decode(await file.arrayBuffer());
       value = Testbench.parse(text).value;
       const has = key => Testbench.isObject(value) && value.has(key);
       if (has("rules") && has("policy_id")) $("policy").value = text.trimEnd();
@@ -1230,8 +1238,9 @@ async function openFiles(files) {
       else { $("response").value = text.trimEnd(); state.current = null; }
       opened++;
     } catch (error) {
-      if (!(error instanceof Testbench.InputError)) throw error;
-      problems.push(`${file.name}: ${error.details.why ?? error.message}`);
+      // A dropped folder, or a file that moved, fails in the browser's own reader.
+      const known = error instanceof Testbench.InputError;
+      problems.push(`${file.name}: ${known ? error.details.why ?? error.message : "the browser cannot read it"}`);
     }
   }
   refresh();
