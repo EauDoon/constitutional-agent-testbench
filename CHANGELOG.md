@@ -11,6 +11,10 @@ original wording.
 
 ## [Unreleased]
 
+### Changed
+
+- Check the GitHub Action on macOS every week in its own workflow. The job in the main check often got no macOS runner, so `main` showed a failure although every check that ran had passed.
+
 ## [2.12.0] - 2026-12-23
 
 The first tagged release since 0.6.0. It also contains the changes listed under

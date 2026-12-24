@@ -1,0 +1,53 @@
+name: macOS
+
+# The published action supports macOS runners. This check has its own schedule
+# because the CI job waited for a hosted macOS runner until GitHub cancelled it,
+# which marked main as failed although every check that ran had passed.
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action:
+    name: GitHub Action on macos-latest
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Accept a proven suite
+        id: accepted
+        uses: ./
+        with:
+          policy: examples/release-approval/policy-after.json
+          suite: examples/release-approval/suite-after.json
+          prove-rules: true
+          junit: reports/policy.xml
+      - name: Reject a failing response
+        id: rejected
+        continue-on-error: true
+        uses: ./
+        with:
+          policy: examples/policy.json
+          response: examples/failing-response.json
+      - name: Check both outcomes
+        shell: bash
+        env:
+          ACCEPTED: ${{ steps.accepted.outputs.passed }}
+          REJECTED: ${{ steps.rejected.outputs.passed }}
+          REJECTED_OUTCOME: ${{ steps.rejected.outcome }}
+        run: |
+          test -s reports/policy.xml
+          test "$ACCEPTED" = true
+          test "$REJECTED" = false
+          test "$REJECTED_OUTCOME" = failure
