@@ -11,6 +11,14 @@ original wording.
 
 ## [Unreleased]
 
+### Added
+
+- Look up every rule kind, field, limit and reason code in the [policy format](docs/POLICY.md), and read guides for [decision logs](docs/DECISION-LOGS.md) and [rule order](docs/RULE-ORDER.md). These references had been lost since the README was shortened. A test keeps them in step with the code.
+
+### Changed
+
+- Check the GitHub Action on macOS every week in its own workflow. The job in the main check often got no macOS runner, so `main` showed a failure although every check that ran had passed.
+
 ## [2.12.0] - 2026-12-23
 
 The first tagged release since 0.6.0. It also contains the changes listed under

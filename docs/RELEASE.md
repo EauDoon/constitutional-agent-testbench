@@ -58,6 +58,15 @@ it as `__version__`, and `constitutional-agent-testbench --version` prints it.
 1. Merge the release pull request with a merge commit once every CI check is
    green.
 2. Wait for the CI run on the merge commit on `main` to finish green.
+   macOS is checked in its own weekly workflow, so start it by hand for this
+   commit and wait for it too:
+
+   ```text
+   gh workflow run macos.yml --ref main
+   ```
+
+   If GitHub gives it no runner, say in the release notes that macOS was not
+   checked.
 3. Dry-run the release workflow from `main`. The build job must pass and the
    publish job must be skipped:
 

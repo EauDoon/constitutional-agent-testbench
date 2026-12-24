@@ -15,7 +15,7 @@ Use the installed `constitutional-agent-testbench` command after
 | `draft-policy` | Draft a policy that accepts every response in a JSON array you supply. |
 | `validate-policy` | Validate a policy and report its identifier and schema version. |
 | `evaluate` | Evaluate a response and return the overall result plus every rule result. |
-| `check-order` | Run PrecedenceTrace against one fixed response and two to seven declared peer rules. |
+| `check-order` | Run PrecedenceTrace against one fixed response and two to seven declared peer rules. See [rule order](RULE-ORDER.md). |
 | `generate-synthetic` | Produce a verified passing and failing case, either on standard output or in an explicitly selected file. |
 | `playground` | Open the desktop playground, export the browser playground with `--export-html`, or run a headless smoke check. |
 | `lint-policy` | Identify exact-path conflicts, incompatible descendants, and duplicate constraints. |
@@ -41,7 +41,7 @@ Use the installed `constitutional-agent-testbench` command after
 | `create-replay` / `replay` | Create and independently check portable JSON replay bundles. |
 | `authorize` | Evaluate one action and sign an allow or deny decision bound to its exact digest, in the Consequence Rail `AuthorizationDecision` v0.1 format. Needs the optional `signing` extra. |
 | `verify-authorization` | Check a signed decision against the authorizer role of a trusted-keys document, its action binding, its validity window and, with `--policy`, a recomputed evaluation. |
-| `compare-decision-log` | Replay an OPA, Cedar or generic decision log through a policy and report where the engine's verdicts and the policy's differ, without input values. |
+| `compare-decision-log` | Replay an OPA, Cedar or generic decision log through a policy and report where the engine's verdicts and the policy's differ, without input values. See [decision logs](DECISION-LOGS.md). |
 | `import-decision-log` | Turn up to 256 logged decisions into a version 1.0 suite with the engine's verdict as `expected_passed`. |
 
 Operational results and controlled errors are JSON with sorted object keys;
@@ -116,7 +116,7 @@ relationships without displaying constraint values. The library equivalent is
 formatted report; exceeding a workflow bound fails closed with `INVALID_WORKFLOW`.
 
 Authoring and regression tools use the same evaluator for policy schemas 1.0,
-1.1 and 1.2. A rule whose schema 1.2 `when` guard does not hold passes with
+1.1 and 1.2. The [policy format](POLICY.md) lists every rule kind and reason code. A rule whose schema 1.2 `when` guard does not hold passes with
 `RULE_NOT_APPLICABLE`, so suite assertions and coverage treat that code as a
 pass. All rules still participate. Input content never selects authority,
 executes an action, or overrides another policy. Runtime dependencies remain

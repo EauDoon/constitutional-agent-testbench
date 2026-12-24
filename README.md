@@ -67,7 +67,7 @@ constitutional-agent-testbench run-suite policy.json suite.json --format text --
 constitutional-agent-testbench witness-map policy.json suite.json
 ```
 
-Rules cover required fields, exact and allowed values, types, ranges, lengths, conditions, comparisons between two fields, and every item of a list. Start from the [basic](examples/policy.json), [typed](examples/typed-policy.json) or [conditional](examples/conditional-policy.json) example.
+Rules cover required fields, exact and allowed values, types, ranges, lengths, conditions, comparisons between two fields, and every item of a list. The [policy format](docs/POLICY.md) lists every rule kind and its fields. Start from the [basic](examples/policy.json), [typed](examples/typed-policy.json) or [conditional](examples/conditional-policy.json) example.
 
 ## Run it in GitHub Actions
 
@@ -103,12 +103,13 @@ The package is typed. Its public functions are listed in [`__init__.py`](src/con
 
 | To do this | Read |
 | --- | --- |
+| Look up a rule kind, its fields or a reason code | [Policy format](docs/POLICY.md) |
 | Look up a command, flag or exit code | [Operator guide](docs/OPERATOR.md) |
 | Build, split, reduce and replay a fixture suite | [Corpus guide](docs/CORPUS.md) |
 | Move from one policy to the next with evidence | [Migration campaigns](docs/CAMPAIGNS.md) |
-| Compare a policy with an OPA or Cedar decision log | [Decision log commands](docs/OPERATOR.md#command-catalog) |
+| Compare a policy with an OPA or Cedar decision log | [Decision log guide](docs/DECISION-LOGS.md) |
 | Sign an allow or deny decision for one exact action | [Consequence Rail guide](docs/RAIL.md) |
-| Check that rule order does not change a result | `check-order`, for two to seven rules and one response |
+| Check that rule order does not change a result | [Rule order guide](docs/RULE-ORDER.md) |
 | See how the modules and evidence fit together | [Evidence map](docs/architecture.html), open it from a checkout |
 
 Current package version: **2.12.0**. [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Provenance](PROVENANCE.md)
